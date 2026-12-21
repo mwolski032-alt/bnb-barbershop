@@ -34,15 +34,13 @@ test("the salon page opens the account from the account pill and books with the 
   assert.match(home, /props\.onBook\(favoriteId && barbers\.some/);
 });
 
-test("signing out lives in the account dialog and the pill tells people it opens their account", () => {
+test("signing out lives in the account dialog and the workspace tab opens the role-specific account view", () => {
   const dialog = read("app/components/client-account.tsx");
   assert.match(dialog, /className="account-logout"/);
   const home = read("app/components/salon-home.tsx");
-  // With an account panel the home page has no sign-out button of its own; only the owner (no panel) keeps one.
-  const withPanel = home.slice(home.indexOf('props.accountPanel\n'), home.indexOf("</>}", home.indexOf('props.accountPanel\n')));
-  assert.match(withPanel, /salon-account-cta/);
-  assert.match(withPanel, /bnb-account-hint|dismissHint/);
-  assert.match(home, /localStorage\.setItem\("bnb-account-hint", "1"\)/);
+  assert.match(home, /props\.admin \? props\.onPanel : \(\) => setAccountOpen\(true\)/);
+  assert.match(home, /props\.admin \? "Mój panel" : "Moje konto"/);
+  assert.doesNotMatch(home, /salon-account-cta|bnb-account-hint|dismissHint/);
 });
 
 test("the profile picture is cropped by the client and never tinted", () => {
