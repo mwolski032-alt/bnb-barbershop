@@ -377,7 +377,9 @@ const enqueueAppointmentNotification = (
     status: "pending",
     attempts: 0,
     maxAttempts: 6,
-    nextAttemptAt: Number(options.nextAttemptAt) || now,
+    nextAttemptAt: Number(options.delayMs) > 0
+      ? now + Number(options.delayMs)
+      : Number(options.nextAttemptAt) || now,
     deduplicationKey: operationId,
     createdAt: now,
     updatedAt: now,
@@ -393,7 +395,7 @@ const enqueueAdminRescheduleReminder = (database, appointment, sourceOperationId
     reminderOperationId,
     {
       sourceOperationId,
-      nextAttemptAt: Date.now() + rescheduleReminderDelayMs(),
+      delayMs: rescheduleReminderDelayMs(),
     },
   );
 };
