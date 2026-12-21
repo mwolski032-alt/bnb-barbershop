@@ -381,6 +381,7 @@ export function BookingHome() {
   const [bookingSummary, setBookingSummary] = useState<BookingSummary | null>(null);
   const [clientAppointmentId, setClientAppointmentId] = useState<string | null>(null);
   const [clientAppointmentsListOpen, setClientAppointmentsListOpen] = useState(false);
+  const [showAllPastClientVisits, setShowAllPastClientVisits] = useState(false);
   const [pendingClientCancellationId, setPendingClientCancellationId] = useState<string | null>(
     null,
   );
@@ -6771,14 +6772,16 @@ export function BookingHome() {
               ×
             </button>
             <div className="modal-title">
-              <p className="eyebrow">Twoje wizyty</p>
-              <h2>Wybierz termin</h2>
+                <p className="eyebrow">Twoje konto</p>
+                <h2>Moje wizyty</h2>
+                <p className="client-visits-intro">Nadchodzące terminy i historia wizyt w B&apos;n&apos;B.</p>
             </div>
 
             <div className="client-appointment-list">
+              <h3 className="client-visits-section-title">Nadchodzące <span>{clientAppointments.length}</span></h3>
               {clientAppointments.map((appointment) => (
                 <button
-                  className="client-appointment-option"
+                  className="client-appointment-option client-visit-history-card"
                   key={appointment.id}
                   type="button"
                   onClick={() => {
@@ -6805,8 +6808,19 @@ export function BookingHome() {
                 </button>
               ))}
               {!clientAppointments.length ? (
-                <p className="client-appointment-empty">Nie masz teraz zaplanowanej wizyty.</p>
+                <div className="client-appointment-empty"><strong>Nie masz teraz zaplanowanej wizyty.</strong><p>Gdy zarezerwujesz termin, pojawi się tutaj.</p></div>
               ) : null}
+              <h3 className="client-visits-section-title client-visits-history-title">Poprzednie wizyty <span>{ownClientAppointments.filter((appointment) => appointment.userId === activeUser?.uid && getAppointmentEndDateTime(appointment).getTime() <= currentDate.getTime()).length}</span></h3>
+              {[...ownClientAppointments]
+                .filter((appointment) => appointment.userId === activeUser?.uid && getAppointmentEndDateTime(appointment).getTime() <= currentDate.getTime())
+                .sort((a, b) => getAppointmentDateTime(b).getTime() - getAppointmentDateTime(a).getTime())
+                .slice(0, showAllPastClientVisits ? undefined : 5)
+                .map((appointment) => (
+                  <button className="client-appointment-option client-visit-history-card" key={appointment.id} type="button" onClick={() => { setClientAppointmentId(appointment.id); setNotificationConfirmationAppointmentId(""); setClientAppointmentsListOpen(false); }}>
+                    <span><strong>{appointment.serviceName}</strong><small>{dayFormatter.format(dateFromKey(appointment.dateKey))}, {appointment.startTime} · {clientBarberOptions.find((barber) => barber.id === appointment.barberId)?.name ?? "Barber B'n'B"}</small><em className={`appointment-status ${normalizeAppointmentStatus(appointment.status)}`}>{appointmentStatusLabels[normalizeAppointmentStatus(appointment.status)]}</em></span><b>{appointment.price}</b>
+                  </button>
+                ))}
+              {ownClientAppointments.filter((appointment) => appointment.userId === activeUser?.uid && getAppointmentEndDateTime(appointment).getTime() <= currentDate.getTime()).length > 5 && !showAllPastClientVisits ? <button className="client-visits-show-more" type="button" onClick={() => setShowAllPastClientVisits(true)}>Pokaż wszystkie poprzednie wizyty</button> : null}
             </div>
             {lastCompletedClientAppointment ? (
               <section className="client-repeat-visit" aria-labelledby="client-repeat-title">

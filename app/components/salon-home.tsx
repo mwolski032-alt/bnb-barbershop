@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { onValue, ref } from "firebase/database";
-import { ArrowUpRight, AtSign, MapPin, Clock3, ChevronDown, LogOut, Star, Scissors } from "lucide-react";
+import { ArrowUpRight, AtSign, MapPin, Clock3, LogOut, Star, Scissors, CalendarDays, House, UserRound } from "lucide-react";
 import { realtimeDb } from "../lib/firebase";
 import {
   emptyReviewSummary,
@@ -88,11 +88,6 @@ export default function SalonHome(props: Props) {
   // One barber's own photos, opened from their profile: the viewer then walks only through those.
   const [works, setWorks] = useState<{ photos: SalonImage[]; index: number } | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
-  // A small bubble points at the account pill until the client has opened it once (remembered on this device).
-  const [hintSeen, setHintSeen] = useState(true);
-  useEffect(() => { try { setHintSeen(localStorage.getItem("bnb-account-hint") === "1"); } catch { setHintSeen(false); } }, []);
-  const dismissHint = () => { setHintSeen(true); try { localStorage.setItem("bnb-account-hint", "1"); } catch { /* The bubble just shows again next time. */ } };
-  const showHint = Boolean(props.accountPanel) && !hintSeen && !accountOpen;
   const [reviews, setReviews] = useState<Review[]>(() => shared.reviews);
   const [reviewSummary, setReviewSummary] = useState<ReviewSummary>(() => shared.reviewSummary);
   const [reviewsOpen, setReviewsOpen] = useState(false);
@@ -196,35 +191,17 @@ export default function SalonHome(props: Props) {
       <div className="salon-header-actions">
         <nav aria-label="Menu główne">
           {props.admin && <AccountSwitcher />}
-          {props.signedIn && <button
-            type="button"
-            className="salon-visits-button"
-            onClick={props.onVisits}
-            aria-label="Moje wizyty"
-            aria-describedby={props.visitsBadge ? "salon-visits-attention" : undefined}
-          >
-            Moje wizyty
-            {Boolean(props.visitsBadge) && <span
-              className="salon-visits-badge"
-              id="salon-visits-attention"
-              aria-label={`${props.visitsBadge} wymagających uwagi`}
-            >
-              {props.visitsBadge! > 9 ? "9+" : props.visitsBadge}
-            </span>}
-          </button>}
-          {props.admin && <button type="button" onClick={props.onPanel}>Twój panel <ArrowUpRight aria-hidden="true" /></button>}
           {!props.signedIn && <button type="button" disabled={props.busy} onClick={props.onLogin ?? (() => props.onBook())}>Zaloguj się <ArrowUpRight aria-hidden="true" /></button>}
         </nav>
         {props.account && <div className="salon-session" aria-label="Zalogowane konto">
           <div className="salon-account-pill">
             {props.accountPanel
-              ? <button type="button" className="salon-account-open" onClick={() => { dismissHint(); setAccountOpen(true); }} aria-label="Moje konto: zdjęcie, imię, telefon i wylogowanie">
-                <span className="salon-account-avatar-wrap" data-hint={showHint || undefined}>
+              ? <span className="salon-account-open" aria-label="Zalogowano jako">
+                <span className="salon-account-avatar-wrap">
                   <ProfileAvatar className="salon-account-avatar" name={props.account.name} photoUrl={props.account.photoUrl} />
                 </span>
                 <strong><span className="salon-account-full">{props.account.name}</span><span className="salon-account-first">{props.account.name.trim().split(/\s+/)[0]}</span></strong>
-                <span className="salon-account-cta">Konto <ChevronDown aria-hidden="true" /></span>
-              </button>
+              </span>
               : <>
                 <ProfileAvatar className="salon-account-avatar" name={props.account.name} photoUrl={props.account.photoUrl} />
                 <strong>{props.account.name}</strong>
@@ -233,13 +210,21 @@ export default function SalonHome(props: Props) {
                 </button>
               </>}
           </div>
-          {showHint && <div className="salon-account-hint" role="note">
-            <p>Tu zmienisz zdjęcie, imię i telefon.</p>
-            <button type="button" onClick={dismissHint}>Rozumiem</button>
-          </div>}
         </div>}
       </div>
     </header>
+    <nav className="salon-workspace-tabs" aria-label="Sekcje konta">
+      <button type="button" onClick={props.onVisits} disabled={!props.signedIn}>
+        <CalendarDays aria-hidden="true" /> <span>Moje wizyty</span>
+        {Boolean(props.visitsBadge) && <i aria-label={`${props.visitsBadge} wymagających uwagi`}>{props.visitsBadge! > 9 ? "9+" : props.visitsBadge}</i>}
+      </button>
+      <button type="button" className="is-current" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} aria-current="page">
+        <House aria-hidden="true" /> <span>Strona główna</span>
+      </button>
+      <button type="button" onClick={props.admin ? props.onPanel : () => setAccountOpen(true)} disabled={!props.signedIn || (!props.admin && !props.accountPanel)}>
+        <UserRound aria-hidden="true" /> <span>{props.admin ? "Mój panel" : "Moje konto"}</span>
+      </button>
+    </nav>
     {props.reviewPrompt && <button type="button" className="salon-review-nudge" onClick={() => setReviewFormOpen(true)}>
       <span className="salon-review-nudge-stars" aria-hidden="true">{[0, 1, 2, 3, 4].map(index => <Star key={index} style={{ "--i": index } as React.CSSProperties} />)}</span>
       <span className="salon-review-nudge-copy">
