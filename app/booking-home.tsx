@@ -27,6 +27,7 @@ import {
   Phone,
   RefreshCw,
   ChevronRight,
+  House,
   Scissors,
   Users,
   X,
@@ -4385,14 +4386,6 @@ export function BookingHome() {
       visitsBadge={clientVisitsBadgeCount}
       reviewPrompt={pendingReview}
       onReviewed={(barberId) => setReviewedBarberIds((ids) => (ids ? [...ids, barberId] : [barberId]))}
-      repeatVisit={
-        activeUser && !isAdmin && !nearestClientAppointment && lastCompletedClientAppointment
-          ? {
-              serviceName: lastCompletedClientAppointment.serviceName,
-              barberName: lastCompletedClientAppointmentBarber?.name ?? "barbera B'n'B",
-            }
-          : null
-      }
       onBook={(barberId) => {
         salonScrollPositionRef.current = window.scrollY;
         viewScrollPositionsRef.current.salon = window.scrollY;
@@ -4422,9 +4415,6 @@ export function BookingHome() {
       }}
       onPanel={() => withViewTransition(() => { setSalonOpen(false); setStep("admin"); })}
       onVisits={() => withViewTransition(() => { setWizardOpen(false); setSalonOpen(false); setClientAppointmentsListOpen(true); })}
-      onRepeatVisit={() => {
-        if (lastCompletedClientAppointment) repeatClientAppointment(lastCompletedClientAppointment);
-      }}
       onNotifications={() => void handlePushDeviceToggle()}
       onSignOut={() => void handleSignOut()}
       installed={isPwaInstalled}
@@ -6752,6 +6742,14 @@ export function BookingHome() {
             aria-modal="true"
             aria-label="Wybierz swoją wizytę"
           >
+            <header className="visits-screen-header">
+              <img src="/brand/bnb-mark.png" alt="B'n'B Barbershop" />
+              <span className="salon-overline">TWOJE KONTO</span>
+            </header>
+            <nav className="salon-workspace-tabs visits-workspace-tabs" aria-label="Nawigacja wizyt">
+              <button type="button" className="is-current" aria-current="page"><CalendarDays aria-hidden="true" /><span>Moje wizyty</span></button>
+              <button type="button" onClick={() => setClientAppointmentsListOpen(false)}><House aria-hidden="true" /><span>Strona główna</span></button>
+            </nav>
             <div
               className="sheet-grabber"
               aria-hidden="true"
@@ -6787,7 +6785,6 @@ export function BookingHome() {
                   onClick={() => {
                     setClientAppointmentId(appointment.id);
                     setNotificationConfirmationAppointmentId("");
-                    setClientAppointmentsListOpen(false);
                   }}
                 >
                   <span>
@@ -6816,7 +6813,7 @@ export function BookingHome() {
                 .sort((a, b) => getAppointmentDateTime(b).getTime() - getAppointmentDateTime(a).getTime())
                 .slice(0, showAllPastClientVisits ? undefined : 5)
                 .map((appointment) => (
-                  <button className="client-appointment-option client-visit-history-card" key={appointment.id} type="button" onClick={() => { setClientAppointmentId(appointment.id); setNotificationConfirmationAppointmentId(""); setClientAppointmentsListOpen(false); }}>
+                  <button className="client-appointment-option client-visit-history-card" key={appointment.id} type="button" onClick={() => { setClientAppointmentId(appointment.id); setNotificationConfirmationAppointmentId(""); }}>
                     <span><strong>{appointment.serviceName}</strong><small>{dayFormatter.format(dateFromKey(appointment.dateKey))}, {appointment.startTime} · {clientBarberOptions.find((barber) => barber.id === appointment.barberId)?.name ?? "Barber B'n'B"}</small><em className={`appointment-status ${normalizeAppointmentStatus(appointment.status)}`}>{appointmentStatusLabels[normalizeAppointmentStatus(appointment.status)]}</em></span><b>{appointment.price}</b>
                   </button>
                 ))}
@@ -6825,9 +6822,9 @@ export function BookingHome() {
             {lastCompletedClientAppointment ? (
               <section className="client-repeat-visit" aria-labelledby="client-repeat-title">
                 <span className="eyebrow">Ostatnia wizyta</span>
-                <h3 id="client-repeat-title">{lastCompletedClientAppointment.serviceName}</h3>
+                <h3 id="client-repeat-title">Czas na kolejne cięcie?</h3>
                 <p>
-                  {dayFormatter.format(dateFromKey(lastCompletedClientAppointment.dateKey))} ·{" "}
+                  {lastCompletedClientAppointment.serviceName} · {dayFormatter.format(dateFromKey(lastCompletedClientAppointment.dateKey))} ·{" "}
                   {lastCompletedClientAppointmentBarber?.name ?? "Barber B'n'B"}
                 </p>
                 <button

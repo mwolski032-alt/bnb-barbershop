@@ -839,9 +839,10 @@ test("offers one repeat booking from the last completed client visit", async () 
   assert.match(bookingHome, /const repeatClientAppointment = \(appointment: AdminAppointment\)/);
   assert.match(bookingHome, /setBookingWizardStep\(2\)/);
   assert.match(bookingHome, /Poprzednia usługa nie jest już dostępna/);
-  assert.match(home, /Czas na kolejne cięcie\?/);
-  assert.match(home, /Ostatnio: \{props\.repeatVisit\.serviceName\} · \{props\.repeatVisit\.barberName\}/);
-  assert.match(home, /Umów ponownie/);
+  assert.match(bookingHome, /client-repeat-visit/);
+  assert.match(bookingHome, /Czas na kolejne cięcie\?/);
+  assert.match(bookingHome, /Umów ponownie/);
+  assert.doesNotMatch(home, /props\.repeatVisit/);
   assert.match(globalStyles, /\.client-repeat-visit/);
   assert.match(salonStyles, /\.salon-repeat-card/);
   assert.match(worker, /enqueueAppointmentReminders/);

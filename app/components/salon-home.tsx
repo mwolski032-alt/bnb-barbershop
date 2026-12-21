@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { onValue, ref } from "firebase/database";
-import { ArrowUpRight, AtSign, MapPin, Clock3, LogOut, Star, Scissors, CalendarDays, House, UserRound } from "lucide-react";
+import { ArrowUpRight, AtSign, MapPin, Clock3, LogOut, Star, CalendarDays, House, UserRound } from "lucide-react";
 import { realtimeDb } from "../lib/firebase";
 import {
   emptyReviewSummary,
@@ -41,11 +41,9 @@ type Props = {
   onReviewed?: (barberId: string) => void;
   installed?: boolean;
   installing?: boolean;
-  repeatVisit?: { serviceName: string; barberName: string } | null;
   notification?: { label: string; enabled: boolean; status: string; busy: boolean } | null;
   notice?: { kind: "pending" | "success" | "error"; message: string } | null;
   signingOut?: boolean; onNotifications?: () => void; onSignOut?: () => void;
-  onRepeatVisit?: () => void;
   /** The signed-in client's own account: shown in a dialog opened from the account pill. */
   accountPanel?: { email: string; authName: string; authPhotoUrl?: string | null; profile: ClientProfile; stats: AccountStats; onSave: (profile: ClientProfile) => Promise<void> } | null;
 };
@@ -233,15 +231,6 @@ export default function SalonHome(props: Props) {
       </span>
       <ArrowUpRight aria-hidden="true" />
     </button>}
-    {props.repeatVisit && <section className="salon-repeat-card" aria-labelledby="salon-repeat-title">
-      <span className="salon-repeat-icon" aria-hidden="true"><Scissors /></span>
-      <div>
-        <span className="salon-overline">TWOJA OSTATNIA WIZYTA</span>
-        <h2 id="salon-repeat-title">Czas na kolejne cięcie?</h2>
-        <p>Ostatnio: {props.repeatVisit.serviceName} · {props.repeatVisit.barberName}.</p>
-      </div>
-      <button type="button" onClick={props.onRepeatVisit}>Umów ponownie <ArrowUpRight aria-hidden="true" /></button>
-    </section>}
     <section className="salon-cover" id="salon" aria-labelledby="salon-title">
       <div className="salon-cover-media">{galleryShowcase ?? <div className="salon-cover-photo"><picture>
         <source type="image/avif" srcSet="/brand/bnb-hero-960.avif 960w, /brand/bnb-hero-1440.avif 1440w" sizes="(max-width: 700px) 100vw, 65vw" />
