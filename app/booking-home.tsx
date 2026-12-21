@@ -27,7 +27,6 @@ import {
   Phone,
   RefreshCw,
   ChevronRight,
-  House,
   Scissors,
   Users,
   X,
@@ -6743,13 +6742,8 @@ export function BookingHome() {
             aria-label="Wybierz swoją wizytę"
           >
             <header className="visits-screen-header">
-              <img src="/brand/bnb-mark.png" alt="B'n'B Barbershop" />
-              <span className="salon-overline">TWOJE KONTO</span>
+              <span className="salon-brand visits-screen-brand"><img src="/brand/bnb-mark.png" alt="B'n'B Barbershop" /></span>
             </header>
-            <nav className="salon-workspace-tabs visits-workspace-tabs" aria-label="Nawigacja wizyt">
-              <button type="button" className="is-current" aria-current="page"><CalendarDays aria-hidden="true" /><span>Moje wizyty</span></button>
-              <button type="button" onClick={() => setClientAppointmentsListOpen(false)}><House aria-hidden="true" /><span>Strona główna</span></button>
-            </nav>
             <div
               className="sheet-grabber"
               aria-hidden="true"
