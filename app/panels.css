@@ -729,16 +729,23 @@
 .service-addons-editor { display: grid; gap: 12px; }
 .service-addons-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .service-addons-heading .wk-help { margin: 6px 0 0; max-width: 46ch; }
-.service-addon-add { flex: 0 0 auto; min-height: 40px; padding: 0 13px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.service-addon-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(100px, .7fr) minmax(110px, .8fr) auto; align-items: end; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
-.service-addon-row legend { padding: 0 5px; color: var(--color-text-secondary); font-size: 11px; }
+.service-addon-add { flex: 0 0 auto; min-height: 40px; padding: 0 13px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: var(--transition-interactive); }
+.service-addon-add:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.service-addon-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(100px, .7fr) minmax(110px, .8fr) auto; align-items: end; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-secondary); }
+.service-addon-row legend { padding: 0 5px; color: var(--color-text-secondary); font-size: 11px; font-weight: 600; }
 .service-addon-row > label { display: grid; gap: 5px; min-width: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 700; }
-.service-addon-row input { width: 100%; min-width: 0; min-height: 42px; padding: 0 11px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 500; }
-.service-addon-row .wk-price-field { display: flex; align-items: center; padding-right: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
-.service-addon-row .wk-price-field input { border: 0; }
-.service-addon-row .wk-price-field b { color: var(--color-text-secondary); font-size: 12px; }
-.service-addon-row > label small { margin-top: -28px; padding-right: 10px; text-align: right; pointer-events: none; }
-.service-addon-remove { min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.service-addon-row input { width: 100%; min-width: 0; min-height: 42px; padding: 0 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 500; transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.service-addon-row input:hover { border-color: var(--color-primary); }
+.service-addon-row input:focus { border-color: var(--color-primary); background: var(--color-surface); outline: none; box-shadow: 0 0 0 3px var(--color-focus); }
+.service-addon-row .wk-price-field, .service-addon-duration { display: flex; align-items: center; min-width: 0; padding-right: 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
+.service-addon-row .wk-price-field:hover, .service-addon-duration:hover { border-color: var(--color-primary); }
+.service-addon-row .wk-price-field:focus-within, .service-addon-duration:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-focus); }
+.service-addon-row .wk-price-field input, .service-addon-duration input { border: 0; box-shadow: none; }
+.service-addon-row .wk-price-field input:focus, .service-addon-duration input:focus { box-shadow: none; }
+.service-addon-row .wk-price-field b, .service-addon-duration b { flex: 0 0 auto; color: var(--color-text-secondary); font-size: 12px; }
+.service-addon-duration { padding-right: 11px; }
+.service-addon-remove { min-height: 40px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; transition: var(--transition-interactive); }
+.service-addon-remove:hover { border-color: var(--color-border); background: var(--color-surface); color: var(--color-error); }
 .service-addon-multiple { display: flex; align-items: center; gap: 9px; color: var(--color-text); font-size: 13px; cursor: pointer; }
 .service-addon-multiple input { width: 18px; height: 18px; accent-color: var(--color-primary); }
 .service-addon-preview { margin: 0; }
@@ -750,8 +757,9 @@
 .client-addon-heading > b { padding: 6px 9px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary); font-size: 11px; white-space: nowrap; }
 .client-addon-list { display: grid; gap: 7px; }
 .client-addon-option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-text); text-align: left; font: inherit; cursor: pointer; transition: var(--transition-interactive); }
-.client-addon-option:hover:not(:disabled) { border-color: var(--color-primary); transform: translateY(-1px); }
-.client-addon-option.selected { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.client-addon-option:hover:not(:disabled) { border-color: var(--color-primary); background: var(--color-surface); transform: translateY(-1px); }
+.client-addon-option:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.client-addon-option.selected { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 12%, transparent); }
 .client-addon-check { display: grid; flex: 0 0 23px; width: 23px; height: 23px; place-items: center; border: 1px solid var(--color-border-strong); border-radius: 50%; color: var(--color-primary); }
 .client-addon-option.selected .client-addon-check { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
 .client-addon-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
@@ -759,6 +767,7 @@
 .client-addon-copy small { color: var(--color-text-secondary); font-size: 11px; }
 .client-addon-option > b { color: var(--color-primary); font-size: 13px; white-space: nowrap; }
 .client-addon-note { display: block; }
+.client-addon-option:disabled:not(.selected) { opacity: .48; cursor: not-allowed; }
 @media (max-width: 620px) {
   .service-addons-heading { display: grid; }
   .service-addon-add { justify-self: start; }

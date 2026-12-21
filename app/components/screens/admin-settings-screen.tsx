@@ -841,7 +841,9 @@ function WorkSettingsScreen(props: WorkScreenProps) {
                       <label>Dopłata
                         <span className="wk-price-field"><input inputMode="decimal" value={addon.price} maxLength={7} placeholder="20" onChange={(event) => props.onUpdateServiceAddon(addon.id, "price", event.target.value.replace(/[^\d.,]/g, ""))} /><b aria-hidden="true">zł</b></span>
                       </label>
-                      <label>Dodatkowy czas<input type="number" min="0" max="180" step="5" value={addon.durationMinutes} onChange={(event) => props.onUpdateServiceAddon(addon.id, "durationMinutes", event.target.value)} /><small>min</small></label>
+                      <label>Dodatkowy czas
+                        <span className="service-addon-duration"><input type="number" min="0" max="180" step="5" value={addon.durationMinutes} onChange={(event) => props.onUpdateServiceAddon(addon.id, "durationMinutes", event.target.value)} /><b aria-hidden="true">min</b></span>
+                      </label>
                       <button className="service-addon-remove" type="button" onClick={() => props.onRemoveServiceAddon(addon.id)}>Usuń</button>
                     </fieldset>
                   ))}
