@@ -335,6 +335,85 @@ test("atomic booking rejects an occupied time and accepts a free time", async ()
   assert.equal(database.appointments["free-client-appointment"].userId, "client-uid");
 });
 
+test("client add-ons are validated and their price, duration, and names are saved as a snapshot", async () => {
+  const service = database.barbers.mateusz.services["mens-haircut"];
+  service.addons = [
+    { id: "beard-detail", name: "Kontur brody", price: "20 zł", durationMinutes: 10 },
+    { id: "hair-color", name: "Koloryzacja", price: "25 zł", durationMinutes: 15 },
+  ];
+  service.allowMultipleAddons = false;
+  const baseAppointment = {
+    id: "addon-booking-single",
+    barberId: "mateusz",
+    userId: "client-uid",
+    clientName: "Klient",
+    phone: "500600700",
+    serviceId: "mens-haircut",
+    dateKey: "2099-08-20",
+    startTime: "13:00",
+    durationMinutes: 60,
+    status: "confirmed",
+    addonIds: ["beard-detail"],
+  };
+  const success = await request("POST", { action: "create_client", appointment: baseAppointment });
+  assert.equal(success.status, 200, await success.text());
+  const saved = database.appointments[baseAppointment.id];
+  assert.equal(saved.serviceName, "Strzyżenie męskie + Kontur brody");
+  assert.equal(saved.price, "50 zł");
+  assert.equal(saved.priceAmount, 50);
+  assert.equal(saved.durationMinutes, 70);
+  assert.deepEqual(saved.addonIds, ["beard-detail"]);
+  delete database.appointments[baseAppointment.id];
+
+  const multipleRejected = await request("POST", {
+    action: "create_client",
+    appointment: { ...baseAppointment, id: "addon-booking-multiple-rejected", startTime: "14:30", addonIds: ["beard-detail", "hair-color"] },
+  });
+  assert.equal(multipleRejected.status, 409);
+  assert.equal(database.appointments["addon-booking-multiple-rejected"], undefined);
+
+  const unknownRejected = await request("POST", {
+    action: "create_client",
+    appointment: { ...baseAppointment, id: "addon-booking-unknown", startTime: "14:30", addonIds: ["made-up-addon"] },
+  });
+  assert.equal(unknownRejected.status, 409);
+  assert.equal(database.appointments["addon-booking-unknown"], undefined);
+  delete service.addons;
+  delete service.allowMultipleAddons;
+});
+
+test("a service configured for multiple add-ons sums the selections", async () => {
+  const service = database.barbers.mateusz.services["mens-haircut"];
+  service.addons = [
+    { id: "beard-detail", name: "Kontur brody", price: "20 zł", durationMinutes: 10 },
+    { id: "hair-color", name: "Koloryzacja", price: "25 zł", durationMinutes: 15 },
+  ];
+  service.allowMultipleAddons = true;
+  const response = await request("POST", {
+    action: "create_client",
+    appointment: {
+      id: "addon-booking-multiple",
+      barberId: "mateusz",
+      userId: "client-uid",
+      clientName: "Klient",
+      phone: "500600700",
+      serviceId: "mens-haircut",
+      dateKey: "2099-08-20",
+      startTime: "13:30",
+      durationMinutes: 60,
+      status: "confirmed",
+      addonIds: ["beard-detail", "hair-color"],
+    },
+  });
+  assert.equal(response.status, 200, await response.text());
+  assert.equal(database.appointments["addon-booking-multiple"].price, "75 zł");
+  assert.equal(database.appointments["addon-booking-multiple"].durationMinutes, 85);
+  assert.equal(database.appointments["addon-booking-multiple"].serviceName, "Strzyżenie męskie + Kontur brody + Koloryzacja");
+  delete database.appointments["addon-booking-multiple"];
+  delete service.addons;
+  delete service.allowMultipleAddons;
+});
+
 test("two simultaneous requests cannot reserve the same free slot", async () => {
   const create = (id) =>
     request("POST", {

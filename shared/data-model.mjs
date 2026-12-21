@@ -35,6 +35,15 @@ export const normalizeServiceRecord = (id, value = {}, barberId, order = 0) => (
   name: cleanText(value.name, 120),
   price: cleanText(value.price, 40),
   durationMinutes: Number(value.durationMinutes),
+  addons: Array.isArray(value.addons)
+    ? value.addons.slice(0, 30).map((addon) => ({
+        id: cleanText(addon?.id, 120),
+        name: cleanText(addon?.name, 60),
+        price: cleanText(addon?.price, 40),
+        durationMinutes: Number(addon?.durationMinutes),
+      }))
+    : [],
+  allowMultipleAddons: value.allowMultipleAddons === true,
   order: Number.isFinite(Number(value.order)) ? Number(value.order) : order,
 });
 
@@ -81,6 +90,9 @@ export const normalizeAppointmentRecord = (id, value = {}) => {
     dateKey: cleanText(value.dateKey, 10),
     startTime: cleanText(value.startTime, 5),
     durationMinutes: Number(value.durationMinutes),
+    addonIds: Array.isArray(value.addonIds)
+      ? [...new Set(value.addonIds.map((id) => cleanText(id, 120)).filter(Boolean))].slice(0, 30)
+      : [],
     clientName: cleanText(value.clientName, 120),
     clientEmail: normalizeEmail(value.clientEmail),
     clientPhotoUrl: cleanText(value.clientPhotoUrl, 500000),

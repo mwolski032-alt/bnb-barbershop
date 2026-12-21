@@ -248,9 +248,54 @@ const readClientBookingConfiguration = async (appointment, accessToken, { preser
   ) {
     throw new Error("Wybrana usługa nie jest już dostępna.");
   }
-  appointment.serviceName = cleanText(service.name, 120);
-  if (!preservePrice) applyServicePrice(appointment, service);
-  appointment.durationMinutes = Number(service.durationMinutes);
+  if (!preservePrice) {
+    const rawAddons = Array.isArray(service.addons)
+      ? service.addons
+      : Object.values(service.addons ?? {});
+    const addons = rawAddons.filter((addon) => addon && typeof addon === "object");
+    const requestedAddonIds = Array.isArray(appointment.addonIds)
+      ? [...new Set(appointment.addonIds.map((id) => cleanText(id, 120)).filter(Boolean))]
+      : [];
+    if (requestedAddonIds.length > 1 && service.allowMultipleAddons !== true) {
+      throw new Error("Do tej usługi można wybrać tylko jeden dodatek.");
+    }
+    const selectedAddons = requestedAddonIds.map((id) =>
+      addons.find((addon) => cleanText(addon.id, 120) === id),
+    );
+    if (selectedAddons.some((addon) => !addon)) {
+      throw new Error("Jeden z wybranych dodatków nie jest już dostępny.");
+    }
+    const basePrice = parsePriceAmount(service.price);
+    const addonPrice = selectedAddons.reduce((sum, addon) => {
+      const price = parsePriceAmount(addon.price);
+      if (!Number.isFinite(price) || price <= 0) throw new Error("Cena dodatku jest nieprawidłowa.");
+      return sum + price;
+    }, 0);
+    const totalPrice = Math.round((basePrice + addonPrice) * 100) / 100;
+    if (!Number.isFinite(basePrice) || totalPrice > maximumAppointmentPrice) {
+      throw new Error("Łączna cena usługi jest nieprawidłowa.");
+    }
+    const baseDuration = Number(service.durationMinutes);
+    const addonDuration = selectedAddons.reduce((sum, addon) => {
+      const minutes = Number(addon.durationMinutes);
+      if (!Number.isInteger(minutes) || minutes < 0 || minutes > 180) {
+        throw new Error("Czas dodatku jest nieprawidłowy.");
+      }
+      return sum + minutes;
+    }, 0);
+    if (!Number.isInteger(baseDuration) || baseDuration < 15) throw new Error("Czas usługi jest nieprawidłowy.");
+    appointment.addonIds = requestedAddonIds;
+    appointment.serviceName = [cleanText(service.name, 80), ...selectedAddons.map((addon) => cleanText(addon.name, 40))]
+      .filter(Boolean)
+      .join(" + ")
+      .slice(0, 120);
+    appointment.price = formatAppointmentPrice(totalPrice);
+    appointment.priceAmount = totalPrice;
+    delete appointment.originalPriceAmount;
+    delete appointment.priceAdjustedAt;
+    delete appointment.priceAdjustedBy;
+    appointment.durationMinutes = baseDuration + addonDuration;
+  }
 
   const availability = await readDatabase(
     `barbers/${appointment.barberId}/workSettings/availability/${appointment.dateKey}`,
@@ -1648,7 +1693,7 @@ const handler = async (request, timings = {}) => {
       return jsonResponse({ ok: false, error: error.message, code: error.code }, 409);
     }
     const message = error instanceof Error ? error.message : "Nieznany błąd serwera.";
-    const status = /nieaktywny|dostępn|godzina|minionego/i.test(message) ? 409 : 500;
+    const status = /nieaktywny|dostępn|godzina|minionego|dodat/i.test(message) ? 409 : 500;
     // Only the failures that become a 500 are logged: the stack holds no names, phones or e-mails.
     if (status === 500) console.error(`appointments ${request.method} failed:`, error instanceof Error ? error.stack : error);
     return jsonResponse({ ok: false, error: message }, status);

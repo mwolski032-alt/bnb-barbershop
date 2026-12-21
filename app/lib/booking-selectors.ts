@@ -190,6 +190,17 @@ export const normalizeServices = (
       name: service.name?.trim() || "Usługa",
       price: service.price?.trim() || "0 zł",
       durationMinutes: Number(service.durationMinutes) || 30,
+      addons: Array.isArray(service.addons)
+        ? service.addons
+            .filter((addon) => addon && typeof addon.id === "string")
+            .map((addon) => ({
+              id: addon.id,
+              name: String(addon.name ?? "").trim(),
+              price: String(addon.price ?? "0 zł").trim(),
+              durationMinutes: Math.max(0, Number(addon.durationMinutes) || 0),
+            }))
+        : [],
+      allowMultipleAddons: service.allowMultipleAddons === true,
       order: Number(service.order ?? index),
     }))
     .sort((first, second) => (first.order ?? 0) - (second.order ?? 0));

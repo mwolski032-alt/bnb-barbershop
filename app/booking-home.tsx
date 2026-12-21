@@ -350,6 +350,7 @@ export function BookingHome() {
   const [isTeamSaving, setIsTeamSaving] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [selectedTime, setSelectedTime] = useState("");
   const [loadedAppointmentScope, setLoadedAppointmentScope] = useState("");
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -376,6 +377,8 @@ export function BookingHome() {
     name: "",
     price: "",
     durationMinutes: "60",
+    addons: [],
+    allowMultipleAddons: false,
   });
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [bookingSummary, setBookingSummary] = useState<BookingSummary | null>(null);
@@ -622,6 +625,28 @@ export function BookingHome() {
       { ...unavailableService, barberId: activeBarberId },
     [activeBarberId, selectedServiceId, services],
   );
+  const selectedAddons = useMemo(
+    () => (selectedService.addons ?? []).filter((addon) => selectedAddonIds.includes(addon.id)),
+    [selectedAddonIds, selectedService],
+  );
+  const selectedBookingService = useMemo(() => {
+    if (reschedulingAppointment && reschedulingAppointment.serviceId === selectedService.id) {
+      return {
+        ...selectedService,
+        name: reschedulingAppointment.serviceName,
+        price: reschedulingAppointment.price,
+        durationMinutes: reschedulingAppointment.durationMinutes,
+        addons: [],
+      };
+    }
+    const addonPrice = selectedAddons.reduce((sum, addon) => sum + (getServicePriceValue(addon.price) || 0), 0);
+    return {
+      ...selectedService,
+      name: [selectedService.name, ...selectedAddons.map((addon) => addon.name)].join(" + "),
+      price: formatServicePrice(String((getServicePriceValue(selectedService.price) || 0) + addonPrice)),
+      durationMinutes: selectedService.durationMinutes + selectedAddons.reduce((sum, addon) => sum + addon.durationMinutes, 0),
+    };
+  }, [reschedulingAppointment, selectedAddons, selectedService]);
   const activeClientWaitlistEntry =
     clientWaitlistEntries.find(
       (entry) =>
@@ -641,8 +666,8 @@ export function BookingHome() {
     [activeBarberId, allAdminWaitlistEntries],
   );
   const days = useMemo(
-    () => buildCalendarDays(visibleMonth, selectedService, schedulingAppointments, workSettings, today),
-    [schedulingAppointments, selectedService, visibleMonth, workSettings, today],
+    () => buildCalendarDays(visibleMonth, selectedBookingService, schedulingAppointments, workSettings, today),
+    [schedulingAppointments, selectedBookingService, visibleMonth, workSettings, today],
   );
   const selectedDay =
     days.find((day) => dayKey(day.date) === selectedKey) ??
@@ -657,12 +682,12 @@ export function BookingHome() {
     () => !calendarDataReady ? [] :
       getAvailableTimes(
         selectedDayKey,
-        selectedService.durationMinutes,
+        selectedBookingService.durationMinutes,
         schedulingAppointments,
         workSettings,
         currentDate,
       ),
-    [calendarDataReady, currentDate, schedulingAppointments, selectedDayKey, selectedService, workSettings],
+    [calendarDataReady, currentDate, schedulingAppointments, selectedDayKey, selectedBookingService, workSettings],
   );
   const nearestFreeSlot = useMemo(() => {
     if (!calendarDataReady) return null;
@@ -674,7 +699,7 @@ export function BookingHome() {
       const dateKeyValue = dayKey(date);
       const times = getAvailableTimes(
         dateKeyValue,
-        selectedService.durationMinutes,
+        selectedBookingService.durationMinutes,
         schedulingAppointments,
         workSettings,
         currentDate,
@@ -690,7 +715,7 @@ export function BookingHome() {
     }
 
     return null;
-  }, [calendarDataReady, currentDate, schedulingAppointments, selectedService, today, workSettings]);
+  }, [calendarDataReady, currentDate, schedulingAppointments, selectedBookingService, today, workSettings]);
   const clientAppointments = useMemo(
     () =>
       activeUser
@@ -923,7 +948,13 @@ export function BookingHome() {
     serviceDraft.name.trim().length >= 2 &&
     Number.isFinite(getServicePriceValue(serviceDraft.price)) &&
     getServicePriceValue(serviceDraft.price) > 0 &&
-    Number(serviceDraft.durationMinutes) >= 15;
+    Number(serviceDraft.durationMinutes) >= 15 &&
+    serviceDraft.addons.every((addon) =>
+      addon.name.trim().length >= 2 &&
+      Number.isFinite(getServicePriceValue(addon.price)) &&
+      getServicePriceValue(addon.price) > 0 &&
+      Number.isFinite(Number(addon.durationMinutes)) && Number(addon.durationMinutes) >= 0,
+    );
   const availabilityWindows = useMemo(
     () =>
       Object.values(workSettings.availability)
@@ -2696,12 +2727,30 @@ export function BookingHome() {
     setWorkWorkspaceTab("days");
   };
 
-  const updateServiceDraft = (field: keyof ServiceDraft, value: string) => {
+  const updateServiceDraft = (field: "name" | "price" | "durationMinutes", value: string) => {
     setServiceDraft((current) => ({
       ...current,
       [field]: field === "durationMinutes" ? value.replace(/\D/g, "").slice(0, 3) : value,
     }));
   };
+
+  const addServiceAddon = () => setServiceDraft((current) => ({
+    ...current,
+    addons: [...current.addons, { id: crypto.randomUUID(), name: "", price: "", durationMinutes: "10" }],
+  }));
+  const updateServiceAddon = (id: string, field: "name" | "price" | "durationMinutes", value: string) =>
+    setServiceDraft((current) => ({
+      ...current,
+      addons: current.addons.map((addon) => addon.id === id
+        ? { ...addon, [field]: field === "durationMinutes" ? value.replace(/\D/g, "").slice(0, 3) : value }
+        : addon),
+    }));
+  const removeServiceAddon = (id: string) => setServiceDraft((current) => ({
+    ...current,
+    addons: current.addons.filter((addon) => addon.id !== id),
+  }));
+  const setAllowMultipleServiceAddons = (allow: boolean) =>
+    setServiceDraft((current) => ({ ...current, allowMultipleAddons: allow }));
 
   const resetServiceDraft = () => {
     setEditingServiceId(null);
@@ -2709,6 +2758,8 @@ export function BookingHome() {
       name: "",
       price: "",
       durationMinutes: "60",
+      addons: [],
+      allowMultipleAddons: false,
     });
   };
 
@@ -2718,6 +2769,8 @@ export function BookingHome() {
       name: service.name,
       price: String(getServicePriceValue(service.price) || ""),
       durationMinutes: String(service.durationMinutes),
+      addons: (service.addons ?? []).map((addon) => ({ ...addon, durationMinutes: String(addon.durationMinutes) })),
+      allowMultipleAddons: service.allowMultipleAddons === true,
     });
     setAdminSection("work");
     setWorkWorkspaceTab("services");
@@ -2734,6 +2787,15 @@ export function BookingHome() {
       name: serviceDraft.name.trim(),
       price: formatServicePrice(serviceDraft.price),
       durationMinutes,
+      addons: serviceDraft.addons
+        .filter((addon) => addon.name.trim() && getServicePriceValue(addon.price) > 0)
+        .map((addon) => ({
+          id: addon.id,
+          name: addon.name.trim(),
+          price: formatServicePrice(addon.price),
+          durationMinutes: Math.max(0, Math.round(Number(addon.durationMinutes) / 5) * 5),
+        })),
+      allowMultipleAddons: serviceDraft.allowMultipleAddons,
       order: editingService?.order ?? services.length,
     };
     const nextServices = editingServiceId
@@ -2789,6 +2851,7 @@ export function BookingHome() {
       );
       if (selectedServiceId === serviceId) {
         setSelectedServiceId(nextServices[0]?.id ?? "");
+        setSelectedAddonIds([]);
         setSelectedTime("");
       }
       if (editingServiceId === serviceId) {
@@ -3259,6 +3322,7 @@ export function BookingHome() {
 
     setSelectedBarberId(barberId);
     setSelectedServiceId("");
+    setSelectedAddonIds([]);
     setSelectedTime("");
     setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1));
     setSelectedKey(dayKey(today));
@@ -3412,6 +3476,7 @@ export function BookingHome() {
     setVisibleMonth(new Date(appointmentDate.getFullYear(), appointmentDate.getMonth(), 1));
     setSelectedKey(appointment.dateKey);
     setSelectedTime(appointment.startTime);
+    setSelectedAddonIds(appointment.addonIds ?? []);
     setForm({ fullName: appointment.clientName, phone: appointment.phone ?? "" });
     closeClientAppointmentDetails();
     setClientAppointmentsListOpen(false);
@@ -3629,14 +3694,15 @@ export function BookingHome() {
       userId: activeUser.uid,
       dateKey: selectedDayKey,
       startTime: selectedTime,
-      durationMinutes: selectedService.durationMinutes,
+      durationMinutes: selectedBookingService.durationMinutes,
       clientName: form.fullName.trim(),
       clientEmail: activeUser.email ?? "",
       clientPhotoUrl: activeUser.photoURL ?? "",
       phone: form.phone,
-      serviceName: selectedService.name,
-      price: selectedService.price,
-      priceAmount: getServicePriceValue(selectedService.price),
+      serviceName: selectedBookingService.name,
+      price: selectedBookingService.price,
+      priceAmount: getServicePriceValue(selectedBookingService.price),
+      addonIds: selectedAddonIds,
       color: appointmentColor,
       status: "confirmed",
     };
@@ -3645,9 +3711,9 @@ export function BookingHome() {
       barberId: activeBarberId,
       barberName: activeBarberName,
       barberPhotoUrl: activeBarberProfile.photoUrl,
-      serviceName: selectedService.name,
-      servicePrice: selectedService.price,
-      durationMinutes: selectedService.durationMinutes,
+      serviceName: selectedBookingService.name,
+      servicePrice: selectedBookingService.price,
+      durationMinutes: selectedBookingService.durationMinutes,
       date: selectedDay.date,
       time: selectedTime,
       fullName: form.fullName.trim(),
@@ -4764,6 +4830,10 @@ export function BookingHome() {
                   onRemoveAvailabilityMonth={(monthKey) => void removeAvailabilityMonth(monthKey)}
                   onResetService={resetServiceDraft}
                   onUpdateService={updateServiceDraft}
+                  onAddServiceAddon={addServiceAddon}
+                  onUpdateServiceAddon={updateServiceAddon}
+                  onRemoveServiceAddon={removeServiceAddon}
+                  onSetAllowMultipleServiceAddons={setAllowMultipleServiceAddons}
                   onSaveService={saveService}
                   onEditService={editService}
                   onDeleteService={(serviceId) => void deleteService(serviceId)}
@@ -4862,6 +4932,16 @@ export function BookingHome() {
             <BookingWizard
               barbers={clientBarberOptions} barberId={selectedBarberId}
               services={services} serviceId={selectedServiceId}
+              selectedAddonIds={selectedAddonIds}
+              effectiveService={selectedBookingService}
+              onToggleAddon={(id) => {
+                if (reschedulingAppointment) return;
+                setSelectedAddonIds((current) => {
+                  if (current.includes(id)) return current.filter((item) => item !== id);
+                  return selectedService.allowMultipleAddons ? [...current, id] : [id];
+                });
+                setSelectedTime("");
+              }}
               days={days} dateKey={selectedKey} month={visibleMonth}
               times={selectedKey === selectedDayKey ? availableTimes : []} time={selectedTime} form={form}
               catalogReady={serviceCatalogReady} calendarReady={calendarDataReady}
@@ -4874,7 +4954,7 @@ export function BookingHome() {
               refreshing={isRetryingData} error={bookingError || dataError || barberServicesError || workSettingsError}
               nearest={nearestFreeSlot}
               onBarber={(id) => selectBookingBarber(id, false)}
-              onService={(id) => { if (id !== selectedServiceId) { setSelectedServiceId(id); setSelectedTime(""); } }}
+              onService={(id) => { if (id !== selectedServiceId) { setSelectedServiceId(id); setSelectedAddonIds([]); setSelectedTime(""); } }}
               onDay={(key) => { if (key !== selectedKey) { setSelectedKey(key); setSelectedTime(""); } }}
               onTime={setSelectedTime} onMonth={shiftMonth} onForm={updateForm}
               onConfirm={reschedulingAppointment ? saveClientReschedule : confirmBooking} onRetry={async () => { retryCatalog(); await retryClientAppointmentData(); }}
@@ -5149,8 +5229,11 @@ export function BookingHome() {
                     type="button"
                     disabled={Boolean(reschedulingAppointment)}
                     onClick={() => {
-                      setSelectedServiceId(item.id);
-                      setSelectedTime("");
+                      if (item.id !== selectedServiceId) {
+                        setSelectedServiceId(item.id);
+                        setSelectedAddonIds([]);
+                        setSelectedTime("");
+                      }
                       if (window.matchMedia("(max-width: 767px)").matches) {
                         window.requestAnimationFrame(() =>
                           scrollToBookingSection(bookingCalendarRef.current),
@@ -5167,6 +5250,38 @@ export function BookingHome() {
                   </button>
                 ))}
               </div>
+              {selectedService.addons?.length ? (
+                <section className="client-addon-panel" aria-label="Dodatki opcjonalne">
+                  <div className="client-addon-heading">
+                    <span><strong>Dodaj coś ekstra</strong><small>Opcjonalnie · cena i czas zostaną doliczone</small></span>
+                    <b>{selectedAddonIds.length ? `+${selectedAddonIds.length}` : "Opcjonalnie"}</b>
+                  </div>
+                  <div className="client-addon-list">
+                    {selectedService.addons.map((addon) => {
+                      const chosen = selectedAddonIds.includes(addon.id);
+                      const disabled = Boolean(reschedulingAppointment) || (!selectedService.allowMultipleAddons && !chosen && selectedAddonIds.length > 0);
+                      return (
+                        <button
+                          key={addon.id}
+                          className={`client-addon-option ${chosen ? "selected" : ""}`}
+                          type="button"
+                          aria-pressed={chosen}
+                          disabled={disabled}
+                          onClick={() => {
+                            setSelectedAddonIds((current) => chosen ? current.filter((id) => id !== addon.id) : selectedService.allowMultipleAddons ? [...current, addon.id] : [addon.id]);
+                            setSelectedTime("");
+                          }}
+                        >
+                          <span className="client-addon-check" aria-hidden="true">{chosen ? "✓" : "+"}</span>
+                          <span className="client-addon-copy"><strong>{addon.name}</strong><small>+{addon.durationMinutes} min</small></span>
+                          <b>+{addon.price}</b>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedService.allowMultipleAddons ? <small className="client-addon-note">Możesz wybrać kilka dodatków.</small> : null}
+                </section>
+              ) : null}
             </div>
 
             <div
@@ -5432,10 +5547,10 @@ export function BookingHome() {
             </span>
             <span className="booking-recap-service">
               <small>Usługa</small>
-              <strong>{selectedService.name}</strong>
-              <em>{formatDuration(selectedService.durationMinutes)}</em>
+              <strong>{selectedBookingService.name}</strong>
+              <em>{formatDuration(selectedBookingService.durationMinutes)}</em>
             </span>
-            <strong className="booking-recap-price">{selectedService.price}</strong>
+            <strong className="booking-recap-price">{selectedBookingService.price}</strong>
             <span className="booking-recap-date">
               <small>Termin</small>
               <strong>{dayFormatter.format(selectedDay.date)}, {selectedTime}</strong>

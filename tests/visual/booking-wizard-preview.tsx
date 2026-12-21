@@ -7,6 +7,7 @@ export default function WizardPreview() {
   const [open, setOpen] = useState(false);
   const [barberId, setBarber] = useState<string | null>(null);
   const [serviceId, setService] = useState("");
+  const [addonIds, setAddonIds] = useState<string[]>([]);
   const [dateKey, setDay] = useState("2026-09-08");
   const [time, setTime] = useState("");
   const [form, setForm] = useState({ fullName: "", phone: "" });
@@ -23,7 +24,8 @@ export default function WizardPreview() {
   return <main className="app-shell">
     {!open ? <><h1>{success ? "Wizyta potwierdzona" : "Salon — podgląd testowy"}</h1><button onClick={() => {setSuccess(false);setOpen(true)}}>Umów wizytę</button><output aria-label="Liczba zapisów">{attempts}</output></> : <BookingWizard
       barbers={[{id:"one", name:"Mateusz Kowalski",label:"Barber",bio:"Klasyczne strzyżenia i precyzyjne modelowanie brody."},{id:"two",name:"Kacper",label:"Barber"}]}
-      barberId={barberId} services={[{id:"hair",barberId:barberId || "one",name:"Strzyżenie włosów",price:"60 zł",durationMinutes:30},{id:"combo",barberId:barberId || "one",name:"Włosy i broda",price:"100 zł",durationMinutes:60}]}
+      barberId={barberId} services={[{id:"hair",barberId:barberId || "one",name:"Strzyżenie włosów",price:"60 zł",durationMinutes:30,addons:[{id:"color",name:"Koloryzacja",price:"20 zł",durationMinutes:10},{id:"contour",name:"Kontur brody",price:"15 zł",durationMinutes:10}],allowMultipleAddons:true},{id:"combo",barberId:barberId || "one",name:"Włosy i broda",price:"100 zł",durationMinutes:60}]}
+      selectedAddonIds={addonIds} onToggleAddon={id=>setAddonIds(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id])}
       serviceId={serviceId} days={days} dateKey={dateKey} month={month} times={["10:00","11:00","12:00"]} time={time} form={form}
       catalogReady calendarReady canPreviousMonth={month.getMonth()>8} canConfirm={form.fullName.length>=3 && form.phone.replace(/\D/g,"").length===9}
       busy={busy} refreshing={false} error={error} nearest={{date:new Date(2026,8,8),time:"10:00"}}

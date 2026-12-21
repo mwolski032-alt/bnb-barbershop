@@ -1,7 +1,7 @@
 /* "Moje konto" dialog. Motion collapses to nothing when the system asks for less motion (theme.css zeroes the durations). */
 .salon-dialog.account-dialog { width: min(520px, calc(100% - 20px)); overflow: hidden; background: var(--color-surface); }
 .account-dialog .salon-dialog-content { max-height: calc(100dvh - 20px); padding: 0; overflow-y: auto; }
-.account-card { --rx: 0deg; --ry: 0deg; position: relative; transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform var(--duration-slow) var(--ease-out); }
+.account-card { position: relative; }
 
 .account-hero { position: absolute; inset: 0 0 auto; height: 190px; overflow: hidden; background: linear-gradient(135deg, var(--color-primary), #012e2d); }
 .account-hero i { position: absolute; width: 220px; height: 220px; border-radius: 50%; filter: blur(46px); opacity: .75; animation: account-drift 9s ease-in-out infinite alternate; }

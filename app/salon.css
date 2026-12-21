@@ -69,6 +69,7 @@
 .salon-gallery button { border: 0; padding: 0; color: var(--color-on-primary); }
 .salon-gallery-feature { display: block; width: 100%; background: var(--color-brand-black); }
 .salon-gallery-feature img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: cover; }
+@media (min-width: 701px) { .salon-gallery-feature img { width: auto; max-width: 100%; height: auto; aspect-ratio: auto; margin-inline: auto; object-fit: contain; } }
 .salon-gallery .salon-gallery-show-all { position: absolute; right: 14px; bottom: 14px; z-index: 1; min-height: 42px; padding: 9px 16px; border: 1px solid rgba(251,244,231,.52); border-radius: 999px; background: rgba(20,33,30,.82); color: var(--color-surface); font-size: 14px; font-weight: 700; backdrop-filter: blur(5px); }
 .gallery-photo { position: relative; display: block; width: 100%; overflow: hidden; background-color: var(--color-surface-secondary); background-size: cover; background-position: center; }
 .gallery-photo > img { opacity: 0; transition: opacity var(--duration-slow) var(--ease-out); }

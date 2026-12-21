@@ -30,8 +30,12 @@ export type Service = {
   name: string;
   price: string;
   durationMinutes: number;
+  addons?: ServiceAddon[];
+  allowMultipleAddons?: boolean;
   order?: number;
 };
+
+export type ServiceAddon = { id: string; name: string; price: string; durationMinutes: number };
 
 export type Appointment = {
   id: string;
@@ -39,6 +43,7 @@ export type Appointment = {
   dateKey: string;
   startTime: string;
   durationMinutes: number;
+  addonIds?: string[];
   version?: number;
   lastOperationId?: string;
   createdAt?: number;
@@ -63,6 +68,8 @@ export type ServiceDraft = {
   name: string;
   price: string;
   durationMinutes: string;
+  addons: Array<{ id: string; name: string; price: string; durationMinutes: string }>;
+  allowMultipleAddons: boolean;
 };
 
 export type AdminEditDraft = {

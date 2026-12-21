@@ -96,3 +96,22 @@
 .story-days button.today > span { padding-bottom: 1px; box-shadow: 0 2px 0 var(--color-secondary); }
 .story-days button.today.selected > span { box-shadow: 0 2px 0 var(--color-on-primary); }
 .story-times button { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+.story-addons { margin: 0 0 18px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); animation: story-enter .22s ease-out; }
+.story-addons-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.story-addons-heading strong, .story-addons-heading small { display: block; }
+.story-addons-heading strong { color: var(--color-primary); font-size: 17px; }
+.story-addons-heading small, .story-addons-note { margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; }
+.story-addons-heading > b { padding: 7px 10px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary); font-size: 12px; white-space: nowrap; }
+.story-addon-options { display: grid; gap: 8px; }
+.booking-story .story-addon-option { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-text); text-align: left; }
+.booking-story .story-addon-option.selected { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.story-addon-check { display: grid; flex: 0 0 25px; width: 25px; height: 25px; place-items: center; border: 1px solid var(--color-border-strong); border-radius: 50%; color: var(--color-primary); }
+.story-addon-option.selected .story-addon-check { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
+.story-addon-copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.story-addon-copy strong { font-size: 14px; }
+.story-addon-copy small { color: var(--color-text-secondary); font-size: 12px; }
+.story-addon-option > b { color: var(--color-primary); font-size: 14px; white-space: nowrap; }
+.story-addons-note { display: block; }
+.story-ticket-addons { margin: -5px 0 16px; color: var(--color-text-secondary); font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .story-addons { animation: none; } }

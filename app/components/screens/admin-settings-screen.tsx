@@ -30,6 +30,8 @@ type Service = {
   name: string;
   price: string;
   durationMinutes: number;
+  addons?: Array<{ id: string; name: string; price: string; durationMinutes: number }>;
+  allowMultipleAddons?: boolean;
   order?: number;
 };
 
@@ -43,6 +45,8 @@ type ServiceDraft = {
   name: string;
   price: string;
   durationMinutes: string;
+  addons: Array<{ id: string; name: string; price: string; durationMinutes: string }>;
+  allowMultipleAddons: boolean;
 };
 
 type BarberAdminSection = "schedule" | "clients" | "analytics" | "work" | "services" | "profile" | "gallery";
@@ -104,7 +108,11 @@ type WorkScreenProps = {
   onRemoveAvailability: (dateKey: string) => void;
   onRemoveAvailabilityMonth: (monthKey: string) => void;
   onResetService: () => void;
-  onUpdateService: (field: keyof ServiceDraft, value: string) => void;
+  onUpdateService: (field: "name" | "price" | "durationMinutes", value: string) => void;
+  onAddServiceAddon: () => void;
+  onUpdateServiceAddon: (id: string, field: "name" | "price" | "durationMinutes", value: string) => void;
+  onRemoveServiceAddon: (id: string) => void;
+  onSetAllowMultipleServiceAddons: (allow: boolean) => void;
   onSaveService: () => Promise<boolean | void> | void;
   onEditService: (service: Service) => void;
   onDeleteService: (serviceId: string) => void;
@@ -333,7 +341,11 @@ function WorkSettingsScreen(props: WorkScreenProps) {
         ? "Wpisz cenę, na przykład 70."
         : serviceDuration < 15
           ? "Wybierz, ile trwa usługa."
-          : null;
+          : draftService.addons.some((addon) =>
+              addon.name.trim().length < 2 || !(Number(addon.price.replace(",", ".")) > 0) || Number(addon.durationMinutes) < 0,
+            )
+            ? "Uzupełnij nazwę, dodatnią cenę i czas każdego dodatku."
+            : null;
   const durationChoices = Array.from(
     new Set(serviceDuration > 0 ? [...SERVICE_DURATIONS, serviceDuration] : SERVICE_DURATIONS),
   ).sort((first, second) => first - second);
@@ -815,6 +827,26 @@ function WorkSettingsScreen(props: WorkScreenProps) {
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div className="wk-block service-addons-editor">
+                  <div className="service-addons-heading">
+                    <div><h3 className="wk-step-title"><b>+</b>Dodatki opcjonalne</h3><p className="wk-help">Klient wybierze je podczas rezerwacji. Cena i czas zostaną dodane do usługi.</p></div>
+                    <button className="service-addon-add" type="button" onClick={props.onAddServiceAddon}>+ Dodaj dodatek</button>
+                  </div>
+                  {draftService.addons.map((addon, index) => (
+                    <fieldset className="service-addon-row" key={addon.id}>
+                      <legend>Dodatek {index + 1}</legend>
+                      <label>Nazwa<input value={addon.name} maxLength={60} placeholder="Np. Koloryzacja" onChange={(event) => props.onUpdateServiceAddon(addon.id, "name", event.target.value)} /></label>
+                      <label>Dopłata
+                        <span className="wk-price-field"><input inputMode="decimal" value={addon.price} maxLength={7} placeholder="20" onChange={(event) => props.onUpdateServiceAddon(addon.id, "price", event.target.value.replace(/[^\d.,]/g, ""))} /><b aria-hidden="true">zł</b></span>
+                      </label>
+                      <label>Dodatkowy czas<input type="number" min="0" max="180" step="5" value={addon.durationMinutes} onChange={(event) => props.onUpdateServiceAddon(addon.id, "durationMinutes", event.target.value)} /><small>min</small></label>
+                      <button className="service-addon-remove" type="button" onClick={() => props.onRemoveServiceAddon(addon.id)}>Usuń</button>
+                    </fieldset>
+                  ))}
+                  {draftService.addons.length > 1 ? <label className="service-addon-multiple"><input type="checkbox" checked={draftService.allowMultipleAddons} onChange={(event) => props.onSetAllowMultipleServiceAddons(event.target.checked)} /><span>Klient może wybrać kilka dodatków naraz</span></label> : null}
+                  {draftService.addons.length > 0 ? <p className="wk-help service-addon-preview">Klient zobaczy dodatki pod usługą bazową. Ich kwota i czas zwiększą rezerwację.</p> : null}
                 </div>
 
                 <div className="wk-block">

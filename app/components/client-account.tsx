@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { Bell, Camera, Check, Lock, LogOut, RotateCcw } from "lucide-react";
 import { formatPhoneNumber } from "../lib/booking-format";
 import { getPhoneDigits } from "../lib/booking-selectors";
@@ -43,7 +43,6 @@ export default function ClientAccount(props: Props) {
   const [error, setError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const card = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
 
   const digits = getPhoneDigits(phone);
@@ -52,13 +51,6 @@ export default function ClientAccount(props: Props) {
   const phoneOk = digits.length === 0 || digits.length === 9;
   const dirty = trimmed !== (profile.displayName ?? props.authName) || digits !== (profile.phone ?? "") || photo !== (profile.photoUrl ?? "") || favorite !== (profile.favoriteBarberId ?? "");
   const confetti = useMemo(() => Array.from({ length: 16 }, (_, index) => ({ x: Math.cos(index * 0.39) * (70 + (index % 4) * 22), y: -Math.abs(Math.sin(index * 0.39)) * (80 + (index % 3) * 30) - 20, hue: index % 3 })), []);
-
-  const tilt = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse" || !card.current) return;
-    const box = card.current.getBoundingClientRect();
-    card.current.style.setProperty("--ry", `${((event.clientX - box.left) / box.width - 0.5) * 8}deg`);
-    card.current.style.setProperty("--rx", `${(0.5 - (event.clientY - box.top) / box.height) * 6}deg`);
-  };
 
   async function save() {
     if (!nameOk || !phoneOk || state === "saving") return;
@@ -73,7 +65,7 @@ export default function ClientAccount(props: Props) {
   }
 
   return <SalonDialog title="Moje konto" onClose={props.onClose} className="account-dialog">
-    <div className="account-card" ref={card} onPointerMove={tilt} onPointerLeave={() => { card.current?.style.setProperty("--rx", "0deg"); card.current?.style.setProperty("--ry", "0deg"); }}>
+    <div className="account-card">
       <div className="account-hero" aria-hidden="true"><i /><i /><i /></div>
       <div className="account-who">
         <button type="button" className="account-avatar" onClick={() => file.current?.click()} disabled={photoBusy} aria-label="Zmień zdjęcie profilowe">

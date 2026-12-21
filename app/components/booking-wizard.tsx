@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BellRing, Check, X, Clock3, CalendarDays } from 
 import ProfileAvatar from "./profile-avatar";
 import { getBackController } from "../lib/back-navigation";
 import { formatPhoneNumber } from "../lib/booking-format";
+import { getServicePriceValue } from "../lib/booking-selectors";
 import type { DayCell, FormState, Service } from "../lib/booking-types";
 
 /** The way into the waitlist: a real button with a bell, so nobody wonders whether it can be tapped. */
@@ -24,6 +25,8 @@ function WaitlistCard({ onClick, disabled = false }: { onClick: () => void; disa
 type Barber = { id: string; name: string; photoUrl?: string; bio?: string; label: string };
 export type BookingWizardProps = {
   barbers: Barber[]; barberId: string | null; services: Service[]; serviceId: string;
+  selectedAddonIds: string[]; onToggleAddon: (id: string) => void;
+  effectiveService?: Service;
   days: DayCell[]; dateKey: string; month: Date; times: string[]; time: string;
   form: FormState; catalogReady: boolean; calendarReady: boolean; canPreviousMonth: boolean;
   canConfirm: boolean; busy: boolean; refreshing: boolean; error: string;
@@ -67,7 +70,12 @@ export default function BookingWizard(props: BookingWizardProps) {
   const latest = useRef({ step, busy: props.busy || sending, onClose: props.onClose, overlayOpen: props.overlayOpen, onOverlayBack: props.onOverlayBack });
   useEffect(() => { latest.current = { step, busy: props.busy || sending, onClose: props.onClose, overlayOpen: props.overlayOpen, onOverlayBack: props.onOverlayBack }; }, [step, props.busy, sending, props.onClose, props.overlayOpen, props.onOverlayBack]);
   const barber = props.barbers.find(item => item.id === props.barberId);
-  const service = props.services.find(item => item.id === props.serviceId);
+  const catalogService = props.services.find(item => item.id === props.serviceId);
+  const service = props.effectiveService ?? catalogService;
+  const selectedAddons = props.rescheduling ? [] : catalogService?.addons?.filter(addon => props.selectedAddonIds.includes(addon.id)) ?? [];
+  const totalDuration = (service?.durationMinutes ?? 0) + selectedAddons.reduce((sum, addon) => sum + addon.durationMinutes, 0);
+  const totalPrice = (service ? getServicePriceValue(service.price) : 0) + selectedAddons.reduce((sum, addon) => sum + (getServicePriceValue(addon.price) || 0), 0);
+  const totalPriceLabel = `${Number.isInteger(totalPrice) ? totalPrice : totalPrice.toFixed(2).replace(".", ",")} zł`;
   // Typing happens in a local draft: the parent screen is large, so it is updated only when a field
   // loses focus, the step changes or the wizard closes, never on every keystroke.
   const [draft, setDraft] = useState<FormState>(props.form);
@@ -167,6 +175,17 @@ export default function BookingWizard(props: BookingWizardProps) {
           <span><strong>{item.name}</strong><small><Clock3 aria-hidden="true" />{item.durationMinutes} min</small></span><b>{item.price}</b>
         </button>) : <div className="story-card-skeletons" role="status" aria-label="Wczytujemy usługi">{[0,1,2].map(item=><span className="story-card-skeleton skeleton-block" key={item} aria-hidden="true" />)}</div>}</div>{props.catalogReady && !props.services.length && <p role="status">Ten barber nie ma jeszcze dostępnych usług. Wybierz innego barbera.</p>}</>}
         {step === 2 && <>
+          {!props.rescheduling && catalogService?.addons?.length ? <section className="story-addons" aria-label="Dodatki opcjonalne">
+            <div className="story-addons-heading"><div><strong>Dodaj coś ekstra</strong><small>Opcjonalnie · cena i czas zostaną doliczone</small></div><b>{selectedAddons.length ? `+${selectedAddons.length}` : "Opcjonalnie"}</b></div>
+            <div className="story-addon-options">{catalogService.addons.map(addon => {
+              const checked = props.selectedAddonIds.includes(addon.id);
+              const disabled = busy || (!catalogService.allowMultipleAddons && !checked && props.selectedAddonIds.length > 0);
+              return <button type="button" className={`story-addon-option ${checked ? "selected" : ""}`} key={addon.id} aria-pressed={checked} disabled={disabled} onClick={() => props.onToggleAddon(addon.id)}>
+                <span className="story-addon-check" aria-hidden="true">{checked ? "✓" : "+"}</span><span className="story-addon-copy"><strong>{addon.name}</strong><small>+{addon.durationMinutes} min</small></span><b>+{addon.price}</b>
+              </button>;
+            })}</div>
+            {catalogService.allowMultipleAddons ? <small className="story-addons-note">Możesz wybrać kilka dodatków.</small> : null}
+          </section> : null}
           <div className="story-calendar"><div className="story-month"><button type="button" aria-label="Poprzedni miesiąc" onClick={() => props.onMonth(-1)} disabled={!props.canPreviousMonth || busy}>‹</button><h2>{new Intl.DateTimeFormat("pl-PL",{month:"long",year:"numeric"}).format(props.month)}</h2><button type="button" aria-label="Następny miesiąc" onClick={() => props.onMonth(1)} disabled={busy}>›</button></div>
             <div className="story-week" aria-hidden="true">{["Pn","Wt","Śr","Cz","Pt","So","Nd"].map(label=><span key={label}>{label}</span>)}</div>
             {props.calendarReady ? <div className="story-days">{props.days.map(day => {const key=keyFor(day.date);return <button type="button" key={key} disabled={busy || !day.freeSlots} className={`${key === props.dateKey ? "selected" : ""} ${day.monthOffset ? "outside" : ""} ${key === todayKey ? "today" : ""}`} aria-pressed={key===props.dateKey} aria-label={`${dateLabel(key)}, ${day.freeSlots ? "dostępny" : "brak terminów"}`} onClick={()=>{if(!navLock.current){props.onDay(key);go(3)}}}><span>{day.day}</span>{day.freeSlots>0 && <i aria-hidden="true" />}</button>})}</div> : <div className="story-calendar-skeleton" role="status" aria-label="Sprawdzamy dostępność">{Array.from({length:35},(_,index)=><span className="skeleton-block" key={index} aria-hidden="true" />)}</div>}
@@ -183,8 +202,9 @@ export default function BookingWizard(props: BookingWizardProps) {
         {step === 5 && <>
           <div className="story-ticket"><span className="salon-overline">TWOJA WIZYTA W B&apos;n&apos;B</span><h2>{service?.name || "Wybierz usługę"}</h2>
             <div className="story-ticket-barber"><ProfileAvatar className="story-avatar" name={barber?.name || "Barber"} photoUrl={barber?.photoUrl}/><span><small>Twój barber</small><strong>{barber?.name}</strong></span></div>
-            <dl><div><dt>Dzień</dt><dd>{dateLabel(props.dateKey)}</dd></div><div><dt>Godzina</dt><dd>{props.time || "Wybierz godzinę"}</dd></div><div><dt>Czas</dt><dd>{service?.durationMinutes} min</dd></div><div><dt>Klient</dt><dd>{props.form.fullName}</dd></div><div><dt>Telefon</dt><dd>{props.form.phone}</dd></div></dl>
-            <div className="story-price"><span>Do zapłaty w salonie</span><strong>{props.price ?? service?.price}</strong></div>
+            <dl><div><dt>Dzień</dt><dd>{dateLabel(props.dateKey)}</dd></div><div><dt>Godzina</dt><dd>{props.time || "Wybierz godzinę"}</dd></div><div><dt>Czas</dt><dd>{totalDuration} min</dd></div><div><dt>Klient</dt><dd>{props.form.fullName}</dd></div><div><dt>Telefon</dt><dd>{props.form.phone}</dd></div></dl>
+            {selectedAddons.length ? <p className="story-ticket-addons">Dodatki: {selectedAddons.map(addon => addon.name).join(", ")}</p> : null}
+            <div className="story-price"><span>Do zapłaty w salonie</span><strong>{props.price ?? totalPriceLabel}</strong></div>
           </div>
           {!selectionValid && <p role="alert" className="story-notice">Termin lub usługa nie są już dostępne. <button type="button" className="story-text-button" onClick={()=>go(service ? 2 : 1)}>Wybierz ponownie</button></p>}
           <button type="button" className="salon-cta story-confirm" onClick={()=>void confirm()} disabled={busy || offline || !props.canConfirm || !selectionValid} aria-busy={busy}>{busy ? "Zapisujemy wizytę…" : props.rescheduling ? "Potwierdź zmianę terminu" : "Potwierdzam rezerwację"}{busy ? <span className="story-spinner" /> : <Check aria-hidden="true" />}</button>
