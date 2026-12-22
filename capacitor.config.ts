@@ -11,6 +11,9 @@ const config: CapacitorConfig = {
   },
   backgroundColor: "#101010",
   plugins: {
+    FirebaseAuthentication: {
+      providers: ["google.com"],
+    },
     PushNotifications: {
       presentationOptions: ["alert", "sound", "badge"],
     },
