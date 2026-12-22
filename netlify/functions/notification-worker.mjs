@@ -8,12 +8,14 @@ import {
   advanceExpiredWaitlistOffers,
   notifyNewWaitlistDays,
 } from "../../shared/waitlist.mjs";
-import { enqueueAppointmentReminders } from "../../shared/appointment-reminders.mjs";
+import { enqueueAppointmentReminders, enqueueBarberConfirmationReminders } from "../../shared/appointment-reminders.mjs";
+import { expireUnconfirmedAppointments } from "../../shared/pending-appointments.mjs";
 
 const advanceWaitlist = async (accessToken, now) => {
   return mutateScopedDatabase(
     accessToken,
     (database) => {
+    const expiredBookings = expireUnconfirmedAppointments(database, now);
     const expired = advanceExpiredWaitlistOffers(database, now);
     // Expired offers pass the held slot on (a cancellation). New availability only notifies: it holds nothing.
     const available = notifyNewWaitlistDays(database, {
@@ -21,16 +23,21 @@ const advanceWaitlist = async (accessToken, now) => {
       excludedEntryIds: expired.expiredEntryIds,
     });
     const reminders = enqueueAppointmentReminders(database, now);
-    const changed = expired.changed || available.changed || reminders.changed;
+    const barberConfirmationReminders = enqueueBarberConfirmationReminders(database, now);
+    const changed = expiredBookings.changed || expired.changed || available.changed || reminders.changed || barberConfirmationReminders.changed;
     const result = {
       changed,
+      operationId: expiredBookings.notificationOperationIds.at(-1),
+      expiredBookingCount: expiredBookings.expiredCount,
       expiredCount: expired.expiredCount,
       notifiedCount: available.notifiedCount,
-      reminderCount: reminders.queuedCount,
+      reminderCount: reminders.queuedCount + barberConfirmationReminders.queuedCount,
       notificationOperationIds: [
+        ...expiredBookings.notificationOperationIds,
         ...expired.notificationOperationIds,
         ...available.notificationOperationIds,
         ...reminders.notificationOperationIds,
+        ...barberConfirmationReminders.notificationOperationIds,
       ],
     };
     if (!changed) return { ...result, database, idempotent: true };

@@ -1951,6 +1951,11 @@ h2 {
   color: var(--color-warning);
 }
 
+.appointment-status.awaiting_barber {
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+  color: var(--color-primary);
+}
+
 .appointment-status.cancelled {
   background: var(--color-error-soft);
   color: var(--color-warning);

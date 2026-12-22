@@ -137,3 +137,40 @@ export const enqueueAppointmentReminders = (
     notificationOperationIds,
   };
 };
+
+export const enqueueBarberConfirmationReminders = (database, now = Date.now(), timeZone = "Europe/Warsaw") => {
+  database.appointmentOperations ??= {};
+  database.notificationOutbox ??= {};
+  const notificationOperationIds = [];
+
+  for (const [id, rawAppointment] of Object.entries(database.appointments ?? {})) {
+    const appointment = { ...rawAppointment, id: rawAppointment?.id || id };
+    if (appointment.status !== "awaiting_barber" || !appointment.userId || !appointment.barberId || !appointment.lastOperationId) continue;
+    const startsAt = appointmentTimestamp(appointment.dateKey, appointment.startTime, timeZone);
+    const startsAtMinusDay = startsAt - APPOINTMENT_REMINDER_LEAD_MS;
+    const createdAt = Number(appointment.createdAt) || now;
+    const reminderAt = startsAtMinusDay > now ? startsAtMinusDay : createdAt + 60 * 60 * 1000;
+    if (!Number.isFinite(startsAt) || reminderAt >= startsAt) continue;
+
+    const operationId = `booking-confirmation-reminder-${keyPart(appointment.id)}-${keyPart(appointment.dateKey)}-${keyPart(String(appointment.startTime).replace(":", "-"))}`;
+    if (database.notificationOutbox[operationId]) continue;
+    database.notificationOutbox[operationId] = {
+      operationId,
+      sourceOperationId: appointment.lastOperationId,
+      appointmentId: appointment.id,
+      event: "barber_confirmation_reminder",
+      barberId: appointment.barberId,
+      userId: appointment.userId,
+      status: "pending",
+      attempts: 0,
+      maxAttempts: 6,
+      nextAttemptAt: Math.max(now, reminderAt),
+      deduplicationKey: operationId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    notificationOperationIds.push(operationId);
+  }
+
+  return { changed: notificationOperationIds.length > 0, queuedCount: notificationOperationIds.length, notificationOperationIds };
+};

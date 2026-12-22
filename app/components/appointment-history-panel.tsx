@@ -59,6 +59,7 @@ const actionLabels: Record<string, string> = {
 
 const statusLabels: Record<string, string> = {
   confirmed: "potwierdzona",
+  awaiting_barber: "oczekuje na potwierdzenie",
   rescheduled: "zmiana terminu",
   cancelled: "odwołana",
   completed: "zakończona",

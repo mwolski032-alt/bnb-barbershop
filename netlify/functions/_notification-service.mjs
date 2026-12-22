@@ -33,6 +33,7 @@ export const notificationEventByAction = {
   notify_waitlist_day: "waitlist_day_open",
   settle_admin: "visit_settled",
   appointment_reminder: "appointment_reminder",
+  expire_pending_booking: "booking_expired",
 };
 
 const MAX_ATTEMPTS = 6;
@@ -129,8 +130,21 @@ const eventCopy = {
     target: "barber",
     title: "Nowa wizyta",
     body: (appointment) => `${appointment.clientName} zarezerwował: ${appointment.serviceName}.`,
-    clientTitle: "Wizyta potwierdzona",
-    clientBody: (appointment) => `${appointment.serviceName}: ${appointment.dateKey}, ${appointment.startTime}.`,
+    clientTitle: (appointment) => appointment.status === "awaiting_barber" ? "Prośba o wizytę wysłana" : "Wizyta potwierdzona",
+    clientBody: (appointment) => appointment.status === "awaiting_barber"
+      ? `${appointment.serviceName}: ${appointment.dateKey}, ${appointment.startTime}. Termin czeka na potwierdzenie barbera.`
+      : `${appointment.serviceName}: ${appointment.dateKey}, ${appointment.startTime}.`,
+  },
+  barber_confirmation_reminder: {
+    target: "barber",
+    title: "Wizyta czeka na potwierdzenie",
+    body: (appointment) => `${appointment.clientName}: ${appointment.serviceName}, ${formatDateKey(appointment.dateKey)} o ${appointment.startTime}.`,
+    clientPush: false,
+  },
+  booking_expired: {
+    target: "client",
+    title: "Rezerwacja wygasła",
+    body: (appointment) => `Barber nie potwierdził wizyty ${appointment.serviceName} na ${formatDateKey(appointment.dateKey)} o ${appointment.startTime}. Możesz wybrać nowy termin.`,
   },
   client_rescheduled: {
     target: "barber",
@@ -172,8 +186,10 @@ const eventCopy = {
   },
   admin_confirmed: {
     target: "client",
-    title: "Nowy termin został potwierdzony",
-    body: (appointment) => `${appointment.serviceName}: ${appointment.dateKey}, ${appointment.startTime}.`,
+    title: (appointment) => appointment.bookingApprovalFlow ? "Wizyta potwierdzona" : "Nowy termin został potwierdzony",
+    body: (appointment) => appointment.bookingApprovalFlow
+      ? `${appointment.serviceName}: ${appointment.dateKey}, ${appointment.startTime}. Barber potwierdził Twoją wizytę.`
+      : `${appointment.serviceName}: ${appointment.dateKey}, ${appointment.startTime}.`,
   },
   // The barber refused the client's new term: the visit is back at its old term and the client is asked to move it again.
   admin_reschedule_refused: {
@@ -493,7 +509,10 @@ const processClaimedJob = async (accessToken, job, siteUrl) => {
   const reminderMatchesSource =
     job.event === "admin_reschedule_reminder" &&
     (operation?.action === "reschedule_admin" ||
-      (operation?.action === "update_admin" && operation?.appointment?.rescheduledBy === "admin"));
+      (operation?.action === "update_admin" && operation?.appointment?.rescheduledBy === "admin")) ||
+    job.event === "barber_confirmation_reminder" &&
+    operation?.action === "create_client" &&
+    operation?.appointment?.status === "awaiting_barber";
   let appointment = operation?.notificationPayload ?? operation?.appointment;
   if (
     !appointment ||
@@ -528,6 +547,23 @@ const processClaimedJob = async (accessToken, job, siteUrl) => {
           failed: 0,
           invalid: 0,
         },
+      });
+    }
+    appointment = currentAppointment;
+  }
+
+  if (job.event === "barber_confirmation_reminder") {
+    const currentAppointment = await readDatabase(
+      `appointments/${encodeURIComponent(job.appointmentId)}`,
+      accessToken,
+    );
+    const stillAwaitsBarber = currentAppointment?.status === "awaiting_barber" &&
+      currentAppointment?.lastOperationId === sourceOperationId;
+    if (!stillAwaitsBarber) {
+      return finishJob(accessToken, job, {
+        status: "delivered",
+        deliveries: job.deliveries ?? {},
+        history: { status: "skipped_answered_or_changed", sent: 0, failed: 0, invalid: 0 },
       });
     }
     appointment = currentAppointment;

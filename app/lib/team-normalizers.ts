@@ -39,6 +39,7 @@ export const normalizeTeamMember = (
   userId: value?.userId?.trim() ?? "",
   email: value?.email?.trim().toLocaleLowerCase("pl") ?? "",
   active: value?.active === true,
+  bookingConfirmationMode: value?.bookingConfirmationMode === "manual" ? "manual" : "automatic",
   access: normalizeBarberAccess(value?.access),
   ...(value?.broadcastBlocked === true ? { broadcastBlocked: true } : {}),
   ...(Number(value?.invitedAt) ? { invitedAt: Number(value?.invitedAt) } : {}),

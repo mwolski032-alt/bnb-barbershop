@@ -174,7 +174,7 @@ test("settling a visit queues a review request for the client", async () => {
 test("the keyboard stays open while typing in dialogs", async () => {
   // The dialog focus effect must depend on plain flags. Depending on the dialog's state object made it
   // return focus to the opener after every typed character, which closed the phone keyboard.
-  const source = await read("app/booking-home.tsx");
+  const source = (await read("app/booking-home.tsx")).replace(/\r\n/g, "\n");
   const effect = source.slice(source.indexOf("const hasSmsComposer = Boolean(smsComposer)"));
   const deps = effect.slice(effect.indexOf("  }, [\n    clientAppointmentsListOpen,"), effect.indexOf("]);", effect.indexOf("clientAppointmentsListOpen,")) + 3);
   assert.ok(deps.includes("hasSmsComposer"), "focus effect should depend on hasSmsComposer");

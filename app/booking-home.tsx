@@ -832,6 +832,10 @@ export function BookingHome() {
       selectedClientAppointment &&
       selectedClientAppointment.rescheduledBy !== "client",
   );
+  const selectedClientAwaitingBarber = Boolean(
+    selectedClientAppointment &&
+      normalizeAppointmentStatus(selectedClientAppointment.status) === "awaiting_barber",
+  );
   // Asked by the reminder: a visit that stands as booked and has not been vouched for yet.
   const selectedClientCanConfirmAttendance = Boolean(
     selectedClientAppointment &&
@@ -1463,7 +1467,14 @@ export function BookingHome() {
           broadcastChange();
           setActionFeedback((current) =>
             current?.key === options.key
-              ? { key: options.key, kind: "success", message: feedback.success }
+              ? {
+                  key: options.key,
+                  kind: "success",
+                  message:
+                    action === "create_client" && result.appointment?.status === "awaiting_barber"
+                      ? "Prośba o wizytę została wysłana do barbera. Termin jest wstępnie zarezerwowany."
+                      : feedback.success,
+                }
               : current,
           );
           return result;
@@ -3162,6 +3173,33 @@ export function BookingHome() {
     }
   };
 
+  const updateTeamMemberBookingConfirmation = async (
+    member: BarberProfile,
+    bookingConfirmationMode: "automatic" | "manual",
+  ) => {
+    if (!isOwner || isTeamSaving || member.bookingConfirmationMode === bookingConfirmationMode) return;
+    const previousMode = member.bookingConfirmationMode ?? "automatic";
+    setTeamMembers((current) => current.map((item) => item.id === member.id ? { ...item, bookingConfirmationMode } : item));
+    try {
+      setIsTeamSaving(true);
+      setTeamFeedback(null);
+      await update(ref(realtimeDb, `team/barbers/${member.id}`), {
+        bookingConfirmationMode,
+        updatedAt: serverTimestamp(),
+      });
+      const message = bookingConfirmationMode === "manual"
+        ? `Nowe wizyty u ${member.name} wymagają potwierdzenia.`
+        : `Nowe wizyty u ${member.name} będą potwierdzane automatycznie.`;
+      setTeamFeedback({ kind: "success", message });
+      showActionFeedback("team_booking_confirmation", "success", message);
+    } catch {
+      setTeamMembers((current) => current.map((item) => item.id === member.id ? { ...item, bookingConfirmationMode: previousMode } : item));
+      setTeamFeedback({ kind: "error", message: "Nie udało się zmienić sposobu potwierdzania wizyt." });
+    } finally {
+      setIsTeamSaving(false);
+    }
+  };
+
   const updateTeamMemberActive = async (member: BarberProfile, active: boolean) => {
     if (!isOwner || isTeamSaving) return;
     if (!active && !(await confirmAction({
@@ -4733,6 +4771,7 @@ export function BookingHome() {
                   today={today}
                   currentDate={currentDate}
                   canManageSchedule={canAccessAdminSchedule}
+                  canResolvePendingBookings={canAccessAdminSchedule && !isOwner}
                   canManageClients={canAccessAdminClients}
                   settlingAppointmentId={settlingAppointmentId}
                   isWaitlistSaving={isWaitlistSaving}
@@ -4861,6 +4900,7 @@ export function BookingHome() {
                   accessLabels={teamAccessLabels}
                   onActiveChange={(member, active) => void updateTeamMemberActive(member, active)}
                   onBroadcastChange={(member, allowed) => void updateTeamMemberBroadcast(member, allowed)}
+                  onBookingConfirmationChange={(member, mode) => void updateTeamMemberBookingConfirmation(member, mode)}
                   onEditMember={openTeamMemberEditDialog}
                   onAddMember={openTeamMemberCreateDialog}
                   onRemoveInvite={(member) => void removeTeamInvite(member)}
@@ -6240,7 +6280,8 @@ export function BookingHome() {
                 const awaitsClientConfirmation =
                   isRescheduled && appointment.rescheduledBy === "admin";
                 const awaitsAdminConfirmation =
-                  isRescheduled && appointment.rescheduledBy !== "admin";
+                  (isRescheduled && appointment.rescheduledBy !== "admin") ||
+                  normalizeAppointmentStatus(appointment.status) === "awaiting_barber";
                 const isCompleted =
                   normalizeAppointmentStatus(appointment.status) === "completed";
                 const isCancelled =
@@ -6266,8 +6307,10 @@ export function BookingHome() {
                       <small>
                         {awaitsClientConfirmation
                           ? "Czeka na potwierdzenie klienta"
-                          : awaitsAdminConfirmation
-                            ? "Klient czeka na Twoje potwierdzenie"
+                        : awaitsAdminConfirmation
+                            ? normalizeAppointmentStatus(appointment.status) === "awaiting_barber"
+                              ? "Nowa rezerwacja czeka na potwierdzenie barbera"
+                              : "Klient czeka na Twoje potwierdzenie"
                             : isCancelled
                               ? "Wizyta została odwołana"
                               : isNoShow
@@ -6323,7 +6366,8 @@ export function BookingHome() {
                       ) : null}
                       {canAccessAdminSchedule &&
                       (isCompleted ||
-                        (!isPast && !isClosedAppointmentStatus(appointment.status))) ? (
+                        (!isPast && !isClosedAppointmentStatus(appointment.status) &&
+                          (appointment.bookingApprovalFlow !== true || !isOwner))) ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -6334,7 +6378,7 @@ export function BookingHome() {
                           {isCompleted ? "Edytuj cenę" : "Edytuj"}
                         </button>
                       ) : null}
-                      {canAccessAdminSchedule && awaitsAdminConfirmation ? (
+                      {canAccessAdminSchedule && !isOwner && awaitsAdminConfirmation ? (
                         <button
                           className="confirm"
                           type="button"
@@ -7004,7 +7048,9 @@ export function BookingHome() {
                   : "Twoja wizyta"}
               </p>
               <h2 id="client-appointment-detail-title">
-                {selectedClientOpenedFromConfirmationNotification && selectedClientNeedsConfirmation
+                {selectedClientAwaitingBarber
+                  ? "Termin czeka na potwierdzenie"
+                  : selectedClientOpenedFromConfirmationNotification && selectedClientNeedsConfirmation
                   ? "Potwierdź nowy termin"
                   : selectedClientAppointment.serviceName}
               </h2>
@@ -7014,7 +7060,9 @@ export function BookingHome() {
               <div className="notification-confirmation-intro">
                 <span aria-hidden="true">✓</span>
                 <p id="notification-confirmation-description">
-                  {selectedClientNeedsConfirmation
+                {selectedClientAwaitingBarber
+                    ? "Czekamy na potwierdzenie barbera. Termin jest wstępnie zarezerwowany."
+                    : selectedClientNeedsConfirmation
                     ? "Barber zaproponował zmianę Twojej wizyty. Sprawdź nowy termin i wybierz jedną z dwóch odpowiedzi."
                     : "Dziękujemy — odpowiedź została zapisana i barber już ją widzi."}
                 </p>
@@ -7074,6 +7122,8 @@ export function BookingHome() {
                     : normalizeAppointmentStatus(selectedClientAppointment.status) === "no_show"
                       ? "Wizyta została oznaczona jako nieobecność"
                       : "Wizyta została zakończona"
+                  : selectedClientAwaitingBarber
+                    ? "Czekamy na potwierdzenie barbera"
                   : selectedClientNeedsConfirmation
                   ? "Czy nowy termin Ci odpowiada?"
                   : selectedClientAppointmentIsRescheduled
@@ -7089,6 +7139,8 @@ export function BookingHome() {
               <span>
                 {selectedClientAppointmentIsClosed
                   ? "To podsumowanie pozostaje dostępne po otwarciu powiadomienia."
+                  : selectedClientAwaitingBarber
+                    ? "Wybrany termin jest zarezerwowany. Barber potwierdzi wizytę albo zaproponuje inną godzinę."
                   : selectedClientNeedsConfirmation
                   ? "Sprawdź datę i godzinę powyżej. Jeśli wszystko się zgadza, potwierdź nowy termin."
                   : selectedClientAppointmentIsRescheduled

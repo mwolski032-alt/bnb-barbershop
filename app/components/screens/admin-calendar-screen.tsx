@@ -8,7 +8,7 @@ import ProfileAvatar from "../profile-avatar";
 import WaitlistDetailDialog from "../waitlist-detail-dialog";
 import AdminAgendaScreen, { type AgendaScreenProps } from "./admin-agenda-screen";
 
-type AppointmentStatus = "confirmed" | "rescheduled" | "cancelled" | "completed" | "no_show";
+type AppointmentStatus = "confirmed" | "awaiting_barber" | "rescheduled" | "cancelled" | "completed" | "no_show";
 type AppointmentColor = "blue" | "mint" | "pink" | "violet" | "amber" | "coral" | "sky" | "lime";
 type AdminWorkspaceTab = "upcoming" | "schedule" | "clients";
 type WaitlistTimePreference = "any" | "morning" | "afternoon" | "evening";
@@ -26,6 +26,7 @@ type AdminAppointment = {
   price: string;
   color: AppointmentColor;
   status?: AppointmentStatus;
+  bookingApprovalFlow?: boolean;
   rescheduledBy?: "client" | "admin";
   settlement?: { barberId: string; settledAt: number; amount: number };
 };
@@ -156,6 +157,7 @@ const monthFormatter = new Intl.DateTimeFormat("pl-PL", { month: "short" });
 
 const appointmentStatusLabels: Record<AppointmentStatus, string> = {
   confirmed: "Potwierdzona",
+  awaiting_barber: "Do potwierdzenia",
   rescheduled: "Przesunięta",
   cancelled: "Odwołana",
   completed: "Rozliczona",
@@ -193,7 +195,7 @@ const getPhoneDigits = (value: string) => {
 };
 
 const normalizeAppointmentStatus = (status?: string): AppointmentStatus =>
-  status === "rescheduled" || status === "cancelled" || status === "completed" || status === "no_show"
+  status === "awaiting_barber" || status === "rescheduled" || status === "cancelled" || status === "completed" || status === "no_show"
     ? status
     : "confirmed";
 
@@ -216,7 +218,7 @@ const getAppointmentEndDateTime = (
 };
 
 const canSettleAppointment = (appointment: AdminAppointment, now: Date) => {
-  if (isClosedAppointmentStatus(appointment.status)) return false;
+  if (isClosedAppointmentStatus(appointment.status) || appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow) return false;
   const settlementAvailableAt = getAppointmentDateTime(appointment);
   settlementAvailableAt.setMinutes(settlementAvailableAt.getMinutes() + 1);
   return now.getTime() >= settlementAvailableAt.getTime();
@@ -224,12 +226,15 @@ const canSettleAppointment = (appointment: AdminAppointment, now: Date) => {
 
 const isPotentialNoShow = (appointment: AdminAppointment, now: Date) =>
   !isClosedAppointmentStatus(appointment.status) &&
+  normalizeAppointmentStatus(appointment.status) !== "awaiting_barber" &&
+  !appointment.bookingApprovalFlow &&
   now.getTime() > getAppointmentEndDateTime(appointment).getTime();
 
 const getCalendarAppointmentState = (appointment: AdminAppointment, now: Date) => {
   const status = normalizeAppointmentStatus(appointment.status);
   if (status === "no_show") return { className: "no-show", label: "Nieobecność" };
   if (status === "completed") return { className: "completed", label: "Rozliczona" };
+  if (status === "awaiting_barber") return { className: "awaiting-barber", label: "Do potwierdzenia" };
   if (isPotentialNoShow(appointment, now)) return { className: "missed", label: "Nierozliczona" };
   if (status === "rescheduled" && appointment.rescheduledBy !== "admin") {
     return { className: "settlement-due", label: "Do potwierdzenia" };

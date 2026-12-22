@@ -6,7 +6,7 @@ import { ChevronRight, Megaphone, Plus, Search, X } from "lucide-react";
 import ProfileAvatar from "../profile-avatar";
 
 type ClientFilter = "all" | "upcoming" | "rescheduled" | "missing-phone";
-type AppointmentStatus = "confirmed" | "rescheduled" | "cancelled" | "completed" | "no_show";
+type AppointmentStatus = "confirmed" | "awaiting_barber" | "rescheduled" | "cancelled" | "completed" | "no_show";
 type AppointmentColor = "blue" | "mint" | "pink" | "violet" | "amber" | "coral" | "sky" | "lime";
 
 type AdminAppointment = {
@@ -20,6 +20,7 @@ type AdminAppointment = {
   price: string;
   color: AppointmentColor;
   status?: AppointmentStatus;
+  bookingApprovalFlow?: boolean;
   settlement?: { barberId: string; settledAt: number; amount: number };
 };
 

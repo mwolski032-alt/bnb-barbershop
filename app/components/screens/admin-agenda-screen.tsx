@@ -54,6 +54,7 @@ export type AgendaScreenProps = {
   today: Date;
   currentDate: Date;
   canManageSchedule: boolean;
+  canResolvePendingBookings: boolean;
   canManageClients: boolean;
   settlingAppointmentId: string | null;
   isWaitlistSaving: boolean;
@@ -81,6 +82,7 @@ const monthFormatter = new Intl.DateTimeFormat("pl-PL", { month: "short" });
 
 const statusLabels = {
   confirmed: "Umówiona",
+  awaiting_barber: "Do potwierdzenia",
   rescheduled: "Przesunięta",
   cancelled: "Odwołana",
   completed: "Rozliczona",
@@ -102,6 +104,7 @@ const getTileState = (appointment: AdminAppointment, now: Date) => {
   const status = normalizeAppointmentStatus(appointment.status);
   if (status === "completed") return { key: "done", label: statusLabels.completed };
   if (status === "no_show") return { key: "done", label: statusLabels.no_show };
+  if (status === "awaiting_barber") return { key: "alert", label: statusLabels.awaiting_barber };
   if (isPotentialNoShow(appointment, now)) return { key: "alert", label: "Nierozliczona" };
   if (status === "rescheduled" && appointment.rescheduledBy !== "admin") {
     return { key: "alert", label: "Do potwierdzenia" };
@@ -218,10 +221,16 @@ export default function AdminAgendaScreen(props: AgendaScreenProps) {
   const phoneDigits = getPhoneDigits(selectedClient?.phone ?? selectedAppointment?.phone ?? "");
   const hasPhone = phoneDigits.length === 9;
   const canSettle = selectedAppointment ? canSettleAppointment(selectedAppointment, props.currentDate) : false;
-  const canEdit = selectedAppointment ? !isClosedAppointmentStatus(selectedAppointment.status) : false;
+  const isPendingBooking = selectedAppointment
+    ? normalizeAppointmentStatus(selectedAppointment.status) === "awaiting_barber" || selectedAppointment.bookingApprovalFlow === true
+    : false;
+  const canEdit = selectedAppointment
+    ? !isClosedAppointmentStatus(selectedAppointment.status) && (!isPendingBooking || props.canResolvePendingBookings)
+    : false;
   const isCompleted = selectedAppointment ? normalizeAppointmentStatus(selectedAppointment.status) === "completed" : false;
   const awaitsBarber = selectedAppointment
-    ? normalizeAppointmentStatus(selectedAppointment.status) === "rescheduled" && selectedAppointment.rescheduledBy !== "admin"
+    ? normalizeAppointmentStatus(selectedAppointment.status) === "awaiting_barber" ||
+      (normalizeAppointmentStatus(selectedAppointment.status) === "rescheduled" && selectedAppointment.rescheduledBy !== "admin")
     : false;
   const canRefuse = Boolean(awaitsBarber && selectedAppointment?.previousDateKey);
 
@@ -497,10 +506,12 @@ export default function AdminAgendaScreen(props: AgendaScreenProps) {
               </span>
             </div>
 
-            {props.canManageSchedule && awaitsBarber && selectedAppointment ? (
+            {props.canResolvePendingBookings && awaitsBarber && selectedAppointment ? (
               <div className="agenda-sheet-answer">
                 <p>
-                  {selectedAppointment.previousDateKey
+                  {normalizeAppointmentStatus(selectedAppointment.status) === "awaiting_barber"
+                    ? "Nowa rezerwacja blokuje ten termin. Potwierdź ją, zaproponuj inną godzinę albo odrzuć prośbę."
+                    : selectedAppointment.previousDateKey
                     ? `Klient chce przenieść wizytę z ${dateFromKey(selectedAppointment.previousDateKey).toLocaleDateString("pl-PL", { day: "numeric", month: "long" })}, ${selectedAppointment.previousStartTime}.`
                     : "Klient przeniósł tę wizytę na nowy termin."}
                 </p>
@@ -513,9 +524,20 @@ export default function AdminAgendaScreen(props: AgendaScreenProps) {
                     onClick={() => runAndClose(() => props.onConfirmAppointment(selectedAppointment))}
                   >
                     <Check aria-hidden="true" />
-                    Potwierdź nowy termin
+                    {normalizeAppointmentStatus(selectedAppointment.status) === "awaiting_barber" ? "Potwierdź wizytę" : "Potwierdź nowy termin"}
                   </button>
-                  {canRefuse ? (
+                  {isPendingBooking ? (
+                    <ConfirmButton
+                      className="agenda-sheet-refuse"
+                      disabled={props.isActionPending(`cancel_admin:${selectedAppointment.id}`)}
+                      aria-busy={props.isActionPending(`cancel_admin:${selectedAppointment.id}`)}
+                      confirmLabel="Na pewno odrzucić?"
+                      onConfirm={() => runAndClose(() => props.onCancelAppointment(selectedAppointment.id))}
+                    >
+                      <X aria-hidden="true" />
+                      Odrzuć prośbę
+                    </ConfirmButton>
+                  ) : canRefuse ? (
                     <ConfirmButton
                       className="agenda-sheet-refuse"
                       disabled={props.isActionPending(`refuse_admin:${selectedAppointment.id}`)}
@@ -529,6 +551,13 @@ export default function AdminAgendaScreen(props: AgendaScreenProps) {
                   ) : null}
                 </div>
               </div>
+            ) : null}
+            {isPendingBooking && props.canManageSchedule && !props.canResolvePendingBookings ? (
+              <p className="agenda-sheet-answer-note">
+                {normalizeAppointmentStatus(selectedAppointment.status) === "rescheduled" && selectedAppointment.rescheduledBy === "admin"
+                  ? "Barber zaproponował nowy termin. Czeka on teraz na odpowiedź klienta."
+                  : "Ta rezerwacja oczekuje na decyzję przypisanego barbera."}
+              </p>
             ) : null}
 
             {props.canManageSchedule && canSettle ? (
@@ -571,10 +600,10 @@ export default function AdminAgendaScreen(props: AgendaScreenProps) {
               {props.canManageSchedule && (canEdit || isCompleted) ? (
                 <button type="button" onClick={() => runAndClose(() => props.onEditAppointment(selectedAppointment))}>
                   <Pencil aria-hidden="true" />
-                  {isCompleted ? "Popraw cenę" : "Edytuj"}
+                  {isCompleted ? "Popraw cenę" : isPendingBooking ? "Zaproponuj inny termin" : "Edytuj"}
                 </button>
               ) : null}
-              {props.canManageSchedule && canEdit ? (
+              {props.canManageSchedule && canEdit && !isPendingBooking ? (
                 <ConfirmButton
                   className="danger"
                   confirmLabel="Na pewno?"

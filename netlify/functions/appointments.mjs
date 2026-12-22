@@ -23,6 +23,7 @@ import {
   notificationEventByAction,
 } from "./_notification-service.mjs";
 import { isBookableStartTime } from "../../shared/booking-time.mjs";
+import { appointmentTimestamp } from "../../shared/appointment-reminders.mjs";
 import {
   refuseClientReschedule,
   withPreviousSchedule,
@@ -320,6 +321,7 @@ const readClientBookingConfiguration = async (appointment, accessToken, { preser
   if (!isBookableStartTime(appointment.dateKey, appointment.startTime)) {
     throw new Error("Nie można zarezerwować minionego terminu.");
   }
+  return member;
 };
 
 const readAdminBookingConfiguration = async (appointment, accessToken) => {
@@ -445,6 +447,7 @@ const enqueueAdminRescheduleReminder = (database, appointment, sourceOperationId
   );
 };
 
+
 const getWarsawDateTimeParts = (now = new Date()) =>
   Object.fromEntries(
     new Intl.DateTimeFormat("sv-SE", {
@@ -461,6 +464,7 @@ const getWarsawDateTimeParts = (now = new Date()) =>
       .map((part) => [part.type, part.value]));
 
 const isSettlementAvailable = (appointment, now = new Date()) => {
+  if (appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow === true) return false;
   const parts = getWarsawDateTimeParts(now);
   const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
   if (appointment.dateKey < todayKey) return true;
@@ -469,6 +473,7 @@ const isSettlementAvailable = (appointment, now = new Date()) => {
 };
 
 const isNoShowAvailable = (appointment, now = new Date()) => {
+  if (appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow === true) return false;
   const parts = getWarsawDateTimeParts(now);
   const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
   if (appointment.dateKey < todayKey) return true;
@@ -1357,13 +1362,21 @@ const handler = async (request, timings = {}) => {
       proposed.clientId = user.uid;
       proposed.clientEmail = user.email;
       proposed.clientPhotoUrl = user.photoUrl;
-      proposed.status = "confirmed";
       if (proposed.clientName.length < 3 || proposed.phone.replace(/\D/g, "").length !== 9) {
         return jsonResponse({ ok: false, error: "Nieprawidłowe dane klienta." }, 400);
       }
       const validationError = validateAppointmentTime(proposed);
       if (validationError) return jsonResponse({ ok: false, error: validationError }, 400);
-      await readClientBookingConfiguration(proposed, accessToken);
+      const barber = await readClientBookingConfiguration(proposed, accessToken);
+      const manualApproval = barber.bookingConfirmationMode === "manual";
+      proposed.status = manualApproval ? "awaiting_barber" : "confirmed";
+      if (manualApproval) {
+        proposed.bookingApprovalFlow = true;
+        proposed.confirmationRequestedAt = Date.now();
+      } else {
+        delete proposed.bookingApprovalFlow;
+        delete proposed.confirmationRequestedAt;
+      }
 
       const nameParts = proposed.clientName.split(/\s+/).filter(Boolean);
       const clientValue = normalizeClientRecord(user.uid, {
@@ -1482,14 +1495,39 @@ const handler = async (request, timings = {}) => {
       if (!isClientAction && (!admin.isAdmin || !canAdminManageAppointment(admin, current))) {
         return { error: "Brak uprawnień do tego terminarza.", status: 403 };
       }
+      const needsBarberApproval = current.status === "awaiting_barber";
+      const approvalDecisionActions = ["confirm_admin", "reschedule_admin", "update_admin", "cancel_admin", "refuse_admin"];
+      const allowedPendingClientActions = ["reschedule_client", "cancel_client"];
+      if (
+        needsBarberApproval &&
+        !approvalDecisionActions.includes(action) &&
+        !allowedPendingClientActions.includes(action)
+      ) {
+        return { error: "Ta wizyta czeka na decyzję barbera.", status: 409 };
+      }
+      if (
+        (needsBarberApproval || current.bookingApprovalFlow === true) &&
+        approvalDecisionActions.includes(action) &&
+        (admin.isOwner || admin.barberId !== current.barberId)
+      ) {
+        return { error: "Tylko przypisany barber może zdecydować o tej wizycie.", status: 403 };
+      }
+      if (
+        (needsBarberApproval || current.bookingApprovalFlow === true) &&
+        appointmentTimestamp(current.dateKey, current.startTime) + Number(current.durationMinutes) * 60_000 <= Date.now()
+      ) {
+        return { error: "Czas tej prośby o wizytę już minął.", status: 409 };
+      }
       const versionError = requireCurrentVersion(operation, current);
       if (versionError) return versionError;
       const isCompletedPriceCorrection = action === "update_admin" && current.status === "completed";
       if (["cancelled", "completed", "no_show"].includes(current.status) && !isCompletedPriceCorrection) {
         return { error: "Zamkniętej wizyty nie można już zmieniać.", status: 409 };
       }
+      const confirmingNewBooking = action === "confirm_admin" && current.status === "awaiting_barber";
       if (
         (action === "confirm_client" || action === "confirm_admin") &&
+        !confirmingNewBooking &&
         (current.status !== "rescheduled" ||
           (action === "confirm_client" && current.rescheduledBy === "client") ||
           (action === "confirm_admin" && current.rescheduledBy === "admin"))
@@ -1580,6 +1618,10 @@ const handler = async (request, timings = {}) => {
         next.status = "confirmed";
         next.confirmedAt = Date.now();
         next.confirmedBy = action === "confirm_client" ? "client" : "admin";
+        if (next.bookingApprovalFlow === true) {
+          notificationPayload = { ...next };
+          delete next.bookingApprovalFlow;
+        }
         next = withoutPreviousSchedule(next);
       } else if (action === "refuse_admin") {
         // The barber does not accept the client's new term: the visit goes back to its old term (see
@@ -1589,6 +1631,10 @@ const handler = async (request, timings = {}) => {
         });
         if (refusal.error) return { error: refusal.error, status: 409 };
         next = refusal.appointment;
+        if (current.bookingApprovalFlow === true) {
+          next.status = "awaiting_barber";
+          next.bookingApprovalFlow = true;
+        }
       } else if (action === "attend_client") {
         // "I'll be there": the answer to the reminder. Only a visit that stands as booked can be vouched for.
         if (current.status !== "confirmed") {

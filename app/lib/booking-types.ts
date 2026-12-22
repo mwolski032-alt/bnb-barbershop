@@ -78,7 +78,7 @@ export type AdminEditDraft = {
   price: string;
 };
 
-export type AppointmentStatus = "confirmed" | "rescheduled" | "cancelled" | "completed" | "no_show";
+export type AppointmentStatus = "confirmed" | "awaiting_barber" | "rescheduled" | "cancelled" | "completed" | "no_show";
 
 export type AppointmentColor = "blue" | "mint" | "pink" | "violet" | "amber" | "coral" | "sky" | "lime";
 
@@ -111,6 +111,7 @@ export type AdminAppointment = Appointment & {
   priceAdjustedBy?: "admin";
   color: AppointmentColor;
   status?: AppointmentStatus;
+  bookingApprovalFlow?: boolean;
   rescheduledAt?: number;
   rescheduledBy?: "client" | "admin";
   confirmedAt?: number;
@@ -296,6 +297,7 @@ export type BarberProfile = {
   userId: string;
   email: string;
   active: boolean;
+  bookingConfirmationMode?: "automatic" | "manual";
   access: Record<BarberAdminSection, boolean>;
   /** The owner switched off this barber's "Napisz do klientów". */
   broadcastBlocked?: boolean;

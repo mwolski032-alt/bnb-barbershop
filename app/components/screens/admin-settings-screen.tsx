@@ -61,6 +61,7 @@ type BarberProfile = {
   active: boolean;
   access: Record<BarberAdminSection, boolean>;
   broadcastBlocked?: boolean;
+  bookingConfirmationMode?: "automatic" | "manual";
   claimedAt?: number;
   createdAt?: number;
   updatedAt?: number;
@@ -130,6 +131,7 @@ type TeamScreenProps = {
   accessLabels: Record<BarberAdminSection, string>;
   onActiveChange: (member: BarberProfile, active: boolean) => void;
   onBroadcastChange: (member: BarberProfile, allowed: boolean) => void;
+  onBookingConfirmationChange: (member: BarberProfile, mode: "automatic" | "manual") => void;
   onEditMember: (member: BarberProfile) => void;
   onOpenBarberPanel: (barberId: string, section: "schedule" | "analytics") => void;
   onAccessChange: (member: BarberProfile, section: BarberAdminSection, enabled: boolean) => void;
@@ -1054,6 +1056,31 @@ function TeamSettingsScreen(props: TeamScreenProps) {
                     </label>
                   </div>
                 ) : null}
+
+                <div className="team-booking-mode">
+                  <span>
+                    <strong>Potwierdzanie rezerwacji</strong>
+                    {member.bookingConfirmationMode === "manual"
+                      ? "Nowe wizyty czekają na decyzję barbera."
+                      : "Nowe wizyty potwierdzają się automatycznie."}
+                  </span>
+                  <div role="group" aria-label={`Sposób potwierdzania wizyt: ${member.name}`}>
+                    <button
+                      type="button"
+                      className={member.bookingConfirmationMode !== "manual" ? "active" : ""}
+                      aria-pressed={member.bookingConfirmationMode !== "manual"}
+                      disabled={props.isSaving}
+                      onClick={() => props.onBookingConfirmationChange(member, "automatic")}
+                    >Automatycznie</button>
+                    <button
+                      type="button"
+                      className={member.bookingConfirmationMode === "manual" ? "active" : ""}
+                      aria-pressed={member.bookingConfirmationMode === "manual"}
+                      disabled={props.isSaving}
+                      onClick={() => props.onBookingConfirmationChange(member, "manual")}
+                    >Barber potwierdza</button>
+                  </div>
+                </div>
               </article>
             );
           })}

@@ -97,6 +97,7 @@ export const unavailableService: Service = {
 
 export const appointmentStatusLabels: Record<AppointmentStatus, string> = {
   confirmed: "Potwierdzona",
+  awaiting_barber: "Do potwierdzenia",
   rescheduled: "Przesunięta",
   cancelled: "Odwołana",
   completed: "Rozliczona",

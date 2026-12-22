@@ -7,10 +7,10 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 test("the visit sheet in the calendar offers editing of the date, time and price, also for a settled visit", () => {
   const agenda = read("app/components/screens/admin-agenda-screen.tsx");
   assert.match(agenda, /props\.canManageSchedule && \(canEdit \|\| isCompleted\)/);
-  assert.match(agenda, /isCompleted \? "Popraw cenę" : "Edytuj"/);
+  assert.match(agenda, /isCompleted \? "Popraw cenę" : isPendingBooking \? "Zaproponuj inny termin" : "Edytuj"/);
   // Cancelling stays limited to open visits.
   // Cancelling asks "Na pewno?" on the same button (a second tap) instead of opening a dialog.
-  assert.match(agenda, /props\.canManageSchedule && canEdit \? \(\s*<ConfirmButton\s+className="danger"/);
+  assert.match(agenda, /props\.canManageSchedule && canEdit && !isPendingBooking \? \(\s*<ConfirmButton\s+className="danger"/);
 });
 
 test("a returning client's phone number fills the booking and waitlist forms and survives a booking", () => {

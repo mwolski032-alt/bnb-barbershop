@@ -14,7 +14,7 @@ export const analyticsMonthFormatter = new Intl.DateTimeFormat("pl-PL", { month:
 export const analyticsWeekdayFormatter = new Intl.DateTimeFormat("pl-PL", { weekday: "short" });
 
 export const normalizeAppointmentStatus = (status?: string): AppointmentStatus =>
-  status === "rescheduled" || status === "cancelled" || status === "completed" || status === "no_show"
+  status === "awaiting_barber" || status === "rescheduled" || status === "cancelled" || status === "completed" || status === "no_show"
     ? status
     : "confirmed";
 
@@ -118,7 +118,7 @@ export const getAppointmentEndDateTime = (
 };
 
 export const canSettleAppointment = (appointment: AdminAppointment, now: Date) => {
-  if (isClosedAppointmentStatus(appointment.status)) {
+  if (isClosedAppointmentStatus(appointment.status) || appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow) {
     return false;
   }
   const settlementAvailableAt = getAppointmentDateTime(appointment);
@@ -128,6 +128,8 @@ export const canSettleAppointment = (appointment: AdminAppointment, now: Date) =
 
 export const isPotentialNoShow = (appointment: AdminAppointment, now: Date) =>
   !isClosedAppointmentStatus(appointment.status) &&
+  appointment.status !== "awaiting_barber" &&
+  !appointment.bookingApprovalFlow &&
   now.getTime() > getAppointmentEndDateTime(appointment).getTime();
 
 export const getAdminClientId = (appointment: AdminAppointment) =>
