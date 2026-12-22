@@ -222,7 +222,8 @@ export default function AdminAgendaScreen(props: AgendaScreenProps) {
   const hasPhone = phoneDigits.length === 9;
   const canSettle = selectedAppointment ? canSettleAppointment(selectedAppointment, props.currentDate) : false;
   const isPendingBooking = selectedAppointment
-    ? normalizeAppointmentStatus(selectedAppointment.status) === "awaiting_barber" || selectedAppointment.bookingApprovalFlow === true
+    ? normalizeAppointmentStatus(selectedAppointment.status) === "awaiting_barber" ||
+      (selectedAppointment.bookingApprovalFlow === true && normalizeAppointmentStatus(selectedAppointment.status) !== "confirmed")
     : false;
   const canEdit = selectedAppointment
     ? !isClosedAppointmentStatus(selectedAppointment.status) && (!isPendingBooking || props.canResolvePendingBookings)

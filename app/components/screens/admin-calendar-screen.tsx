@@ -218,7 +218,11 @@ const getAppointmentEndDateTime = (
 };
 
 const canSettleAppointment = (appointment: AdminAppointment, now: Date) => {
-  if (isClosedAppointmentStatus(appointment.status) || appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow) return false;
+  if (
+    isClosedAppointmentStatus(appointment.status) ||
+    appointment.status === "awaiting_barber" ||
+    (appointment.bookingApprovalFlow && appointment.status !== "confirmed")
+  ) return false;
   const settlementAvailableAt = getAppointmentDateTime(appointment);
   settlementAvailableAt.setMinutes(settlementAvailableAt.getMinutes() + 1);
   return now.getTime() >= settlementAvailableAt.getTime();
@@ -227,7 +231,7 @@ const canSettleAppointment = (appointment: AdminAppointment, now: Date) => {
 const isPotentialNoShow = (appointment: AdminAppointment, now: Date) =>
   !isClosedAppointmentStatus(appointment.status) &&
   normalizeAppointmentStatus(appointment.status) !== "awaiting_barber" &&
-  !appointment.bookingApprovalFlow &&
+  !(appointment.bookingApprovalFlow && appointment.status !== "confirmed") &&
   now.getTime() > getAppointmentEndDateTime(appointment).getTime();
 
 const getCalendarAppointmentState = (appointment: AdminAppointment, now: Date) => {

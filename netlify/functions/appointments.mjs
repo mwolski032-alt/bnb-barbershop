@@ -464,7 +464,10 @@ const getWarsawDateTimeParts = (now = new Date()) =>
       .map((part) => [part.type, part.value]));
 
 const isSettlementAvailable = (appointment, now = new Date()) => {
-  if (appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow === true) return false;
+  if (
+    appointment.status === "awaiting_barber" ||
+    (appointment.bookingApprovalFlow === true && appointment.status !== "confirmed")
+  ) return false;
   const parts = getWarsawDateTimeParts(now);
   const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
   if (appointment.dateKey < todayKey) return true;
@@ -473,7 +476,10 @@ const isSettlementAvailable = (appointment, now = new Date()) => {
 };
 
 const isNoShowAvailable = (appointment, now = new Date()) => {
-  if (appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow === true) return false;
+  if (
+    appointment.status === "awaiting_barber" ||
+    (appointment.bookingApprovalFlow === true && appointment.status !== "confirmed")
+  ) return false;
   const parts = getWarsawDateTimeParts(now);
   const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
   if (appointment.dateKey < todayKey) return true;
@@ -1496,6 +1502,7 @@ const handler = async (request, timings = {}) => {
         return { error: "Brak uprawnień do tego terminarza.", status: 403 };
       }
       const needsBarberApproval = current.status === "awaiting_barber";
+      const activeApprovalFlow = current.bookingApprovalFlow === true && current.status !== "confirmed";
       const approvalDecisionActions = ["confirm_admin", "reschedule_admin", "update_admin", "cancel_admin", "refuse_admin"];
       const allowedPendingClientActions = ["reschedule_client", "cancel_client"];
       if (
@@ -1506,14 +1513,14 @@ const handler = async (request, timings = {}) => {
         return { error: "Ta wizyta czeka na decyzję barbera.", status: 409 };
       }
       if (
-        (needsBarberApproval || current.bookingApprovalFlow === true) &&
+        (needsBarberApproval || activeApprovalFlow) &&
         approvalDecisionActions.includes(action) &&
         (admin.isOwner || admin.barberId !== current.barberId)
       ) {
         return { error: "Tylko przypisany barber może zdecydować o tej wizycie.", status: 403 };
       }
       if (
-        (needsBarberApproval || current.bookingApprovalFlow === true) &&
+        (needsBarberApproval || activeApprovalFlow) &&
         appointmentTimestamp(current.dateKey, current.startTime) + Number(current.durationMinutes) * 60_000 <= Date.now()
       ) {
         return { error: "Czas tej prośby o wizytę już minął.", status: 409 };

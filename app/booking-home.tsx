@@ -6367,7 +6367,9 @@ export function BookingHome() {
                       {canAccessAdminSchedule &&
                       (isCompleted ||
                         (!isPast && !isClosedAppointmentStatus(appointment.status) &&
-                          (appointment.bookingApprovalFlow !== true || !isOwner))) ? (
+                          (appointment.bookingApprovalFlow !== true ||
+                            normalizeAppointmentStatus(appointment.status) === "confirmed" ||
+                            !isOwner))) ? (
                         <button
                           type="button"
                           onClick={() => {

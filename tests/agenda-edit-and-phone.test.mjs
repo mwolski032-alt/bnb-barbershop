@@ -8,6 +8,7 @@ test("the visit sheet in the calendar offers editing of the date, time and price
   const agenda = read("app/components/screens/admin-agenda-screen.tsx");
   assert.match(agenda, /props\.canManageSchedule && \(canEdit \|\| isCompleted\)/);
   assert.match(agenda, /isCompleted \? "Popraw cenę" : isPendingBooking \? "Zaproponuj inny termin" : "Edytuj"/);
+  assert.match(agenda, /selectedAppointment\.bookingApprovalFlow === true && normalizeAppointmentStatus\(selectedAppointment\.status\) !== "confirmed"/);
   // Cancelling stays limited to open visits.
   // Cancelling asks "Na pewno?" on the same button (a second tap) instead of opening a dialog.
   assert.match(agenda, /props\.canManageSchedule && canEdit && !isPendingBooking \? \(\s*<ConfirmButton\s+className="danger"/);

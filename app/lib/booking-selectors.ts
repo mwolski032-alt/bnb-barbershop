@@ -118,7 +118,11 @@ export const getAppointmentEndDateTime = (
 };
 
 export const canSettleAppointment = (appointment: AdminAppointment, now: Date) => {
-  if (isClosedAppointmentStatus(appointment.status) || appointment.status === "awaiting_barber" || appointment.bookingApprovalFlow) {
+  if (
+    isClosedAppointmentStatus(appointment.status) ||
+    appointment.status === "awaiting_barber" ||
+    (appointment.bookingApprovalFlow && appointment.status !== "confirmed")
+  ) {
     return false;
   }
   const settlementAvailableAt = getAppointmentDateTime(appointment);
@@ -129,7 +133,7 @@ export const canSettleAppointment = (appointment: AdminAppointment, now: Date) =
 export const isPotentialNoShow = (appointment: AdminAppointment, now: Date) =>
   !isClosedAppointmentStatus(appointment.status) &&
   appointment.status !== "awaiting_barber" &&
-  !appointment.bookingApprovalFlow &&
+  !(appointment.bookingApprovalFlow && appointment.status !== "confirmed") &&
   now.getTime() > getAppointmentEndDateTime(appointment).getTime();
 
 export const getAdminClientId = (appointment: AdminAppointment) =>
