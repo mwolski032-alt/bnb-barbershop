@@ -12,7 +12,9 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import { getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { onValue, ref, serverTimestamp, set, update } from "firebase/database";
 import {
   Bell,
@@ -199,6 +201,18 @@ import {
 import { clearPendingGoogleRedirect, shouldResolveGoogleRedirect, signInWithGoogleRedirect } from "./lib/google-redirect";
 import InstallGuideDialog from "./components/install-guide-dialog";
 import { detectInstallPlatform, isRunningAsInstalledApp, type DeferredInstallPromptEvent } from "./lib/pwa-install";
+
+type BnbWidgetVisit = {
+  date: string;
+  time: string;
+  client: string;
+  service: string;
+  barber: string;
+};
+
+const BnbAndroidWidget = registerPlugin<{
+  updateUpcomingVisits(options: { visits: BnbWidgetVisit[] }): Promise<void>;
+}>("BnbAndroidWidget");
 
 const AdminCalendarScreen = lazy(() => import("./components/screens/admin-calendar-screen"));
 
@@ -1706,7 +1720,7 @@ export function BookingHome() {
   }, []);
 
   useEffect(() => {
-    if (!activeUser || isOwner) return undefined;
+    if (!activeUser || (isOwner && !Capacitor.isNativePlatform())) return undefined;
 
     let stopped = false;
     let unsubscribe: (() => void) | undefined;
@@ -1765,7 +1779,7 @@ export function BookingHome() {
   useEffect(() => {
     const firebaseAuth = getAuth(firebaseApp);
 
-    if (shouldResolveGoogleRedirect()) {
+    if (!Capacitor.isNativePlatform() && shouldResolveGoogleRedirect()) {
       void getRedirectResult(firebaseAuth)
         .catch((error: { code?: string }) => {
           setAuthError(getGoogleSignInErrorMessage(error.code));
@@ -1925,6 +1939,44 @@ export function BookingHome() {
       if (activeViewScrollKey === "salon") salonScrollPositionRef.current = window.scrollY;
     };
   }, [activeUser, activeViewScrollKey, viewMemoryReadyUser]);
+
+  useEffect(() => {
+    if (
+      !Capacitor.isNativePlatform() ||
+      !activeUser ||
+      !isAdmin ||
+      !sessionReady ||
+      viewMemoryReadyUser !== activeUser.uid
+    ) return;
+    setWizardOpen(false);
+    setSalonOpen(false);
+    setStep("admin");
+  }, [activeUser, isAdmin, sessionReady, viewMemoryReadyUser]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !activeUser || !isAdmin || !calendarDataReady) return;
+    const now = Date.now();
+    const visits = allAdminAppointments
+      .filter((appointment) =>
+        !isClosedAppointmentStatus(appointment.status) &&
+        getAppointmentEndDateTime(appointment).getTime() > now,
+      )
+      .sort((first, second) => getAppointmentSortValue(first).localeCompare(getAppointmentSortValue(second)))
+      .slice(0, 3)
+      .map((appointment) => {
+        const barber = teamMembers.find((member) => member.id === appointment.barberId);
+        const profile = barberProfiles[appointment.barberId];
+        return {
+          date: new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit" })
+            .format(dateFromKey(appointment.dateKey)),
+          time: appointment.startTime,
+          client: appointment.clientName,
+          service: appointment.serviceName,
+          barber: profile?.displayName || barber?.name || "Barber",
+        };
+      });
+    void BnbAndroidWidget.updateUpcomingVisits({ visits }).catch(() => undefined);
+  }, [activeUser, allAdminAppointments, barberProfiles, calendarDataReady, isAdmin, teamMembers]);
 
   useEffect(() => {
     persistViewMemory();
@@ -3287,6 +3339,15 @@ export function BookingHome() {
       const firebaseAuth = getAuth(firebaseApp);
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
+
+      if (Capacitor.isNativePlatform()) {
+        const result = await FirebaseAuthentication.signInWithGoogle();
+        const idToken = result.credential?.idToken;
+        if (!idToken) throw new Error("Nie udało się uzyskać tokenu logowania Google.");
+        await signInWithCredential(firebaseAuth, GoogleAuthProvider.credential(idToken));
+        return;
+      }
+
       const useRedirect = shouldUseRedirectSignIn(window.navigator);
 
       if (useRedirect) {
@@ -3327,6 +3388,9 @@ export function BookingHome() {
     setAuthError("");
     setIsSigningOut(true);
     try {
+      if (Capacitor.isNativePlatform()) {
+        await FirebaseAuthentication.signOut().catch(() => undefined);
+      }
       if (currentUser) {
         setViewMemoryReadyUser("");
         clearViewMemory(currentUser.uid);
@@ -4472,7 +4536,7 @@ export function BookingHome() {
         stats: clientAccount.stats,
         onSave: (profile) => saveClientProfile(activeUser.uid, profile),
       } : null}
-      notification={activeUser && !isOwner ? {
+      notification={activeUser && (!isOwner || Capacitor.isNativePlatform()) ? {
         label: pushDeviceLabel,
         enabled: pushDeviceEnabled,
         status: pushDeviceStatus,
@@ -5046,7 +5110,7 @@ export function BookingHome() {
                     {isSigningOut ? "Wylogowuję…" : "Wyloguj"}
                   </button>
                 </div>
-                {!isOwner ? (
+                {!isOwner || Capacitor.isNativePlatform() ? (
                   <button
                     className={`push-toggle-button ${pushDeviceStatus} ${isPushDeviceUpdating ? "updating" : ""}`}
                     type="button"

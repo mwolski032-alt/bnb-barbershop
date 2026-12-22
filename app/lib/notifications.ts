@@ -1,5 +1,7 @@
 import { get, ref, set, update } from "firebase/database";
 import { getAuth } from "firebase/auth";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
+import { PushNotifications } from "@capacitor/push-notifications";
 import {
   deleteToken,
   getMessaging,
@@ -67,6 +69,8 @@ const tokenPathKey = (token: string) =>
     .replaceAll("/", "_");
 
 const pushOptOutKey = (uid: string) => `bnb-push-disabled:${uid}`;
+const nativePushTokenKey = (uid: string) => `bnb-native-push-token:${uid}`;
+const isNativeAndroid = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
 export const isPushNotificationsLocallyDisabled = (uid: string) => {
   try {
@@ -89,6 +93,13 @@ const setPushNotificationsLocallyDisabled = (uid: string, disabled: boolean) => 
 };
 
 const getCurrentMessagingToken = async () => {
+  if (isNativeAndroid()) {
+    try {
+      return window.localStorage.getItem(nativePushTokenKey(getAuth(firebaseApp).currentUser?.uid ?? "")) ?? "";
+    } catch {
+      return "";
+    }
+  }
   if (!(await isSupported()) || !("serviceWorker" in navigator)) return "";
 
   const serviceWorkerRegistration = await navigator.serviceWorker.getRegistration();
@@ -103,6 +114,26 @@ const getCurrentMessagingToken = async () => {
 export const getPushNotificationDeviceStatus = async (
   user: NotificationUser,
 ): Promise<PushDeviceStatus> => {
+  if (isNativeAndroid()) {
+    try {
+      const permission = (await PushNotifications.checkPermissions()).receive;
+      if (permission === "denied") return "blocked";
+      if (permission !== "granted" || isPushNotificationsLocallyDisabled(user.uid)) return "disabled";
+      const token = window.localStorage.getItem(nativePushTokenKey(user.uid)) ?? "";
+      if (!token) return "disabled";
+      const snapshot = await get(
+        ref(realtimeDb, `notificationTokens/${user.uid}/${tokenPathKey(token)}`),
+      );
+      return resolvePushDeviceStatus({
+        supported: true,
+        permission: "granted",
+        tokenActive: snapshot.val()?.active === true,
+      }) as PushDeviceStatus;
+    } catch {
+      return "error";
+    }
+  }
+
   if (
     typeof window === "undefined" ||
     !("Notification" in window) ||
@@ -142,6 +173,58 @@ export const registerPushNotifications = async (
   user: NotificationUser,
   isAdmin: boolean,
 ): Promise<PushRegistrationResult> => {
+  if (isNativeAndroid()) {
+    let permission = await PushNotifications.checkPermissions();
+    if (permission.receive !== "granted") permission = await PushNotifications.requestPermissions();
+    if (permission.receive !== "granted") return { ok: false, reason: "permission_denied" };
+    await PushNotifications.createChannel({
+      id: "bnb-bookings",
+      name: "Wizyty BNB",
+      description: "Nowe rezerwacje i zmiany w grafiku salonu.",
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+    }).catch(() => undefined);
+
+    let registrationListener: PluginListenerHandle | undefined;
+    let errorListener: PluginListenerHandle | undefined;
+    let timeoutId = 0;
+    let token = "";
+    try {
+      token = await new Promise<string>(async (resolve, reject) => {
+        registrationListener = await PushNotifications.addListener("registration", (event) => resolve(event.value));
+        errorListener = await PushNotifications.addListener("registrationError", (event) => {
+          reject(new Error(String(event.error ?? "Native push registration failed.")));
+        });
+        timeoutId = window.setTimeout(() => reject(new Error("Native push registration timed out.")), 15000);
+        await PushNotifications.register();
+      });
+    } catch {
+      return { ok: false, reason: "token_error" };
+    } finally {
+      window.clearTimeout(timeoutId);
+      await registrationListener?.remove();
+      await errorListener?.remove();
+    }
+
+    if (!token) return { ok: false, reason: "token_unavailable" };
+    const now = Date.now();
+    await set(ref(realtimeDb, `notificationTokens/${user.uid}/${tokenPathKey(token)}`), {
+      token,
+      active: true,
+      isAdmin,
+      displayName: user.displayName ?? "",
+      email: user.email ?? "",
+      userAgent: navigator.userAgent,
+      platform: "android-native",
+      lastSeenAt: now,
+      updatedAt: now,
+    });
+    window.localStorage.setItem(nativePushTokenKey(user.uid), token);
+    setPushNotificationsLocallyDisabled(user.uid, false);
+    return { ok: true };
+  }
+
   if (
     typeof window === "undefined" ||
     !("Notification" in window) ||
@@ -207,6 +290,23 @@ export const registerPushNotifications = async (
 export const disablePushNotifications = async (
   user: NotificationUser,
 ): Promise<PushRegistrationResult> => {
+  if (isNativeAndroid()) {
+    try {
+      const token = window.localStorage.getItem(nativePushTokenKey(user.uid)) ?? "";
+      if (token) {
+        await update(
+          ref(realtimeDb, `notificationTokens/${user.uid}/${tokenPathKey(token)}`),
+          { active: false, updatedAt: Date.now() },
+        );
+      }
+      window.localStorage.removeItem(nativePushTokenKey(user.uid));
+      setPushNotificationsLocallyDisabled(user.uid, true);
+      return { ok: true };
+    } catch {
+      return { ok: false, reason: "token_error" };
+    }
+  }
+
   if (
     typeof window === "undefined" ||
     !("Notification" in window) ||
@@ -302,6 +402,29 @@ export const sendTestNotification = async (user: NotificationUser) =>
 export const listenForForegroundPushNotifications = async (
   onNotification?: (payload: MessagePayload) => void,
 ) => {
+  if (isNativeAndroid()) {
+    const handles: PluginListenerHandle[] = [];
+    handles.push(await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+      onNotification?.({
+        data: notification.data ?? {},
+        notification: { title: notification.title, body: notification.body },
+      } as MessagePayload);
+    }));
+    handles.push(await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
+      const link = String(notification.data?.link ?? "");
+      if (!link) return;
+      try {
+        const url = new URL(link, window.location.origin);
+        // Notification links are generated from the public site URL. Keep the route and query
+        // inside this installed app's local origin so the user stays in BNB Biz.
+        window.location.assign(`${window.location.origin}${url.pathname}${url.search}${url.hash}`);
+      } catch {
+        window.location.assign("/");
+      }
+    }));
+    return () => { for (const handle of handles) void handle.remove(); };
+  }
+
   if (
     typeof window === "undefined" ||
     !("Notification" in window) ||

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@drawable/bnb_widget_background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="B’N’B"
+            android:textColor="#F8F5EF"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:text="NAJBLIŻSZE WIZYTY"
+            android:textColor="#BCB8AF"
+            android:textSize="10sp"
+            android:letterSpacing="0.12" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:textColor="#BCB8AF"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:id="@+id/visit_row_1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/visit_time_1" android:layout_width="48dp" android:layout_height="wrap_content" android:textColor="#D3AD74" android:textSize="14sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/visit_client_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#F8F5EF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/visit_service_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#9C9A96" android:textSize="10sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/visit_date_1" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:textColor="#9C9A96" android:textSize="10sp" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:background="#24FFFFFF" />
+    <LinearLayout android:id="@+id/visit_row_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/visit_time_2" android:layout_width="48dp" android:layout_height="wrap_content" android:textColor="#D3AD74" android:textSize="14sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/visit_client_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#F8F5EF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/visit_service_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#9C9A96" android:textSize="10sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/visit_date_2" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:textColor="#9C9A96" android:textSize="10sp" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:background="#24FFFFFF" />
+    <LinearLayout android:id="@+id/visit_row_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/visit_time_3" android:layout_width="48dp" android:layout_height="wrap_content" android:textColor="#D3AD74" android:textSize="14sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/visit_client_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#F8F5EF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/visit_service_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#9C9A96" android:textSize="10sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/visit_date_3" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:textColor="#9C9A96" android:textSize="10sp" />
+    </LinearLayout>
+</LinearLayout>

@@ -367,6 +367,15 @@ const sendToDevice = async (accessToken, device, notification, appointment, even
             headers: { Urgency: "high", TTL: "86400" },
             fcm_options: { link: link.href },
           },
+          android: {
+            priority: "HIGH",
+            notification: {
+              title: notification.title,
+              body: notification.body,
+              channel_id: "bnb-bookings",
+              sound: "default",
+            },
+          },
         },
       }),
       signal: AbortSignal.timeout(8_000),
@@ -387,9 +396,11 @@ const sendToDevice = async (accessToken, device, notification, appointment, even
 
 const collectTargetDevices = ({ tokensByUser, ownerUid, barber, appointment, copy }) => {
   const audiences = new Map();
-  if (copy.target === "barber" && barber.active && barber.userId) audiences.set(barber.userId, "barber");
+  if (copy.target === "barber") {
+    if (barber.active && barber.userId) audiences.set(barber.userId, "barber");
+    if (ownerUid) audiences.set(ownerUid, "owner");
+  }
   if (copy.clientPush !== false && appointment.userId) audiences.set(appointment.userId, "client");
-  audiences.delete(ownerUid);
 
   const byToken = new Map();
   for (const [uid, audience] of audiences) {
@@ -411,7 +422,7 @@ const readDeliveryContext = async (accessToken, appointment, copy) => {
   const targetUserIds = new Set();
   if (copy.clientPush !== false && appointment.userId) targetUserIds.add(String(appointment.userId));
   if (copy.target === "barber" && barberUid) targetUserIds.add(barberUid);
-  targetUserIds.delete(ownerUid);
+  if (copy.target === "barber" && ownerUid) targetUserIds.add(ownerUid);
   const targetTokens = await Promise.all(
     [...targetUserIds].map((uid) =>
       readDatabase(`notificationTokens/${encodeURIComponent(uid)}`, accessToken),

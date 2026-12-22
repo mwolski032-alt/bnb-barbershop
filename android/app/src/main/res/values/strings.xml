@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BNB Biz</string>
+    <string name="title_activity_main">BNB Biz</string>
+    <string name="package_name">com.bnbbarber.biz</string>
+    <string name="custom_url_scheme">com.bnbbarber.biz</string>
+    <string name="bnb_widget_description">Trzy najbliższe wizyty z grafiku BNB Biz.</string>
+</resources>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { Capacitor } from "@capacitor/core";
 import type { ActionFeedback, WorkFeedback } from "../lib/booking-types";
 import { pushDeviceStatusLabel } from "../lib/booking-labels";
 import {
@@ -22,6 +23,7 @@ export function usePushDevice({ activeUser, isOwner, isAdmin, setActionFeedback 
   isAdmin: boolean;
   setActionFeedback: ActionFeedbackSetter;
 }) {
+  const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
   const [pushDeviceStatus, setPushDeviceStatus] = useState<PushDeviceStatus>("checking");
   const [isPushDeviceUpdating, setIsPushDeviceUpdating] = useState(false);
   const [pushDeviceFeedback, setPushDeviceFeedback] = useState<WorkFeedback | null>(null);
@@ -30,7 +32,7 @@ export function usePushDevice({ activeUser, isOwner, isAdmin, setActionFeedback 
   const pushDeviceLabel = pushDeviceStatusLabel[pushDeviceStatus];
 
   const registerCurrentPushDevice = useCallback(async () => {
-    if (!activeUser || isOwner) return null;
+    if (!activeUser || (isOwner && !isNativeAndroid)) return null;
 
     const result = await registerPushNotifications(
       {
@@ -38,7 +40,7 @@ export function usePushDevice({ activeUser, isOwner, isAdmin, setActionFeedback 
         displayName: activeUser.displayName ?? null,
         email: activeUser.email ?? null,
       },
-      isAdmin,
+      isAdmin || isOwner,
     ).catch(() => ({ ok: false as const, reason: "token_error" as const }));
     setPushDeviceStatus(
       result.ok
@@ -46,15 +48,16 @@ export function usePushDevice({ activeUser, isOwner, isAdmin, setActionFeedback 
         : result.reason === "unsupported_browser" ||
             result.reason === "unsupported_firebase_messaging"
           ? "unsupported"
-          : result.reason === "permission_denied" && Notification.permission === "denied"
+          : result.reason === "permission_denied" &&
+              (isNativeAndroid || (typeof Notification !== "undefined" && Notification.permission === "denied"))
             ? "blocked"
             : "error",
     );
     return result;
-  }, [activeUser, isAdmin, isOwner]);
+  }, [activeUser, isAdmin, isNativeAndroid, isOwner]);
 
   useEffect(() => {
-    if (!activeUser || isOwner) {
+    if (!activeUser || (isOwner && !isNativeAndroid)) {
       setPushDeviceStatus("checking");
       setPushDeviceFeedback(null);
       return undefined;
@@ -84,7 +87,7 @@ export function usePushDevice({ activeUser, isOwner, isAdmin, setActionFeedback 
       window.removeEventListener("focus", refreshAfterReturn);
       document.removeEventListener("visibilitychange", refreshAfterReturn);
     };
-  }, [activeUser, isOwner]);
+  }, [activeUser, isNativeAndroid, isOwner]);
 
   useEffect(() => {
     if (!pushDeviceFeedback) return undefined;
@@ -109,19 +112,29 @@ export function usePushDevice({ activeUser, isOwner, isAdmin, setActionFeedback 
   useEffect(() => {
     if (
       !activeUser ||
-      isOwner ||
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted" ||
+      (isOwner && !isNativeAndroid) ||
+      (!isNativeAndroid && (typeof Notification === "undefined" || Notification.permission !== "granted")) ||
       isPushNotificationsLocallyDisabled(activeUser.uid)
     ) {
       return;
     }
 
     void registerCurrentPushDevice();
-  }, [activeUser, isOwner, registerCurrentPushDevice]);
+  }, [activeUser, isNativeAndroid, isOwner, registerCurrentPushDevice]);
+
+  useEffect(() => {
+    if (
+      !activeUser ||
+      !isOwner ||
+      !isNativeAndroid ||
+      pushDeviceStatus !== "disabled" ||
+      isPushNotificationsLocallyDisabled(activeUser.uid)
+    ) return;
+    void registerCurrentPushDevice();
+  }, [activeUser, isNativeAndroid, isOwner, pushDeviceStatus, registerCurrentPushDevice]);
 
   const handlePushDeviceToggle = async () => {
-    if (!activeUser || isOwner || isPushDeviceUpdating || pushDeviceStatus === "checking") return;
+    if (!activeUser || (isOwner && !isNativeAndroid) || isPushDeviceUpdating || pushDeviceStatus === "checking") return;
 
     setIsPushDeviceUpdating(true);
     setPushDeviceFeedback(null);

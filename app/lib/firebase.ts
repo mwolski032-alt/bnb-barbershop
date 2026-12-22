@@ -1,5 +1,7 @@
 import { getApps, initializeApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
+import { Capacitor } from "@capacitor/core";
+import { getAuth, indexedDBLocalPersistence, initializeAuth } from "firebase/auth";
 
 const readEnv = (key: string, fallback: string) => {
   const processValue =
@@ -33,5 +35,19 @@ const firebaseConfig = {
 };
 
 export const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+
+// Persist the web Firebase session inside the native Android shell. Native Google sign-in is
+// exchanged for a web credential by booking-home.tsx so the existing Firebase-backed panel can
+// keep using its normal user and ID token.
+if (Capacitor.isNativePlatform()) {
+  try {
+    initializeAuth(firebaseApp, { persistence: indexedDBLocalPersistence });
+  } catch {
+    // Another module may already have initialized Firebase Auth.
+    getAuth(firebaseApp);
+  }
+} else {
+  getAuth(firebaseApp);
+}
 
 export const realtimeDb = getDatabase(firebaseApp);
